@@ -331,7 +331,7 @@ BASELINE_MODELS = {
     "Stratified Random": DummyClassifier(strategy="stratified", random_state=42),
 }
 
-# CLASSIFICATION MODELS (reduced to 4 core models for speed)
+# CLASSIFICATION MODELS (reduced to 5 core models for speed)
 MODELS = {
     "Logistic Regression": LogisticRegression(max_iter=1000, random_state=42),
     "Random Forest": RandomForestClassifier(
@@ -343,35 +343,8 @@ MODELS = {
     "Decision Tree": DecisionTreeClassifier(
         max_depth=5, min_samples_leaf=5, random_state=42
     ),
-}
-
-# REGRESSION MODELS (for task diversity - predict vote share/ranking)
-REGRESSION_MODELS = {
-    "Linear Regression (Lasso)": Lasso(alpha=0.01, random_state=42),
-    "Random Forest Regressor": RandomForestRegressor(
-        n_estimators=100, max_depth=10, random_state=42
-    ),
-    "Gradient Boosting Regressor": GradientBoostingRegressor(
-        n_estimators=100, max_depth=5, random_state=42
-    ),
-    "XGBoost Regressor": XGBRegressor(n_estimators=100, max_depth=6, random_state=42),
-    "Decision Tree Regressor": DecisionTreeRegressor(
-        max_depth=6, min_samples_leaf=5, random_state=42
-    ),
-}
-
-RANKING_MODELS = {
-    "Logistic Regression": LogisticRegression(
-        max_iter=1000, class_weight="balanced", random_state=42
-    ),
-    "Random Forest": RandomForestClassifier(
-        n_estimators=50,
-        max_depth=8,
-        class_weight="balanced_subsample",
-        random_state=42,
-    ),
-    "Gradient Boosting": GradientBoostingClassifier(
-        n_estimators=50, max_depth=4, learning_rate=0.1, random_state=42
+    "Neural Network": MLPClassifier(
+        hidden_layer_sizes=(64,), max_iter=500, random_state=42
     ),
 }
 
@@ -396,19 +369,6 @@ PARAM_GRIDS = {
         "n_estimators": [50, 100],
         "max_depth": [3, 5],
         "learning_rate": [0.05, 0.1],
-    },
-    "XGBoost": {
-        "n_estimators": [50, 100],
-        "max_depth": [3, 5],
-        "learning_rate": [0.05, 0.1],
-    },
-    "Decision Tree": {
-        "max_depth": [3, 5, 8],
-        "min_samples_split": [2, 5],
-    },
-    "SVM": {
-        "C": [0.1, 1],
-        "kernel": ["rbf"],
     },
     "Neural Network": {
         "hidden_layer_sizes": [(32,), (64,)],
@@ -439,7 +399,7 @@ def tune_hyperparameters(X_train, y_train, n_iter=8, cv=2, verbose=1):
         "Logistic Regression": LogisticRegression(max_iter=1000, random_state=42),
         "Random Forest": RandomForestClassifier(random_state=42),
         "Gradient Boosting": GradientBoostingClassifier(random_state=42),
-        "XGBoost": XGBClassifier(random_state=42, eval_metric="logloss"),
+        "Neural Network": MLPClassifier(max_iter=500, random_state=42),
     }
 
     for model_name, base_model in models_to_tune.items():
@@ -1881,6 +1841,7 @@ def run_full_prediction_pipeline(
             "most_valuable_player",
             "rookie_of_the_year",
             "defensive_player_of_the_year",
+            "coach_of_the_year",
         ]
         award_samples = {k: v for k, v in award_samples.items() if k in key_awards}
         # Limit to 5 windows per dataset
@@ -2121,7 +2082,7 @@ if __name__ == "__main__":
     # Run prediction pipeline with tuning and overfitting analysis
     print("\nRunning prediction pipeline with hyperparameter tuning...")
     results = run_full_prediction_pipeline(
-        award_samples, tune_hyperparams=True, check_overfitting=True
+        award_samples, tune_hyperparams=True, check_overfitting=True, fast_mode=False
     )
 
     print("\n" + "=" * 80)
