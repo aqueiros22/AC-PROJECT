@@ -1197,8 +1197,8 @@ def engineer_award_features(award_datasets):
         df = award_datasets["defensive_player_of_the_year"].copy()
         df = safe_division_processing(df)
         df["defense_score"] = (
-            df["steals"] + df["blocks"] + df["rebounds"] - df["PF"] * 3
-        ) / (df["minutes"] / df["GP"])
+            ((df["steals"] + df["blocks"] + df["rebounds"] - df["PF"] * 3
+        ) + (df["PostSteals"] + df["PostBlocks"] + df["PostRebounds"] - df["PostPF"] * 3 )) / ((df["minutes"] + df["PostMinutes"])) / (df["GP"] + df["PostGP"])) 
         df.replace([np.inf, -np.inf], 0, inplace=True)
         award_datasets["defensive_player_of_the_year"] = df.copy()
 

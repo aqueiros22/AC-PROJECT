@@ -26,6 +26,7 @@ import seaborn as sns
 from collections import defaultdict, Counter
 import warnings
 import time
+import os
 from scipy import stats as scipy_stats
 
 warnings.filterwarnings("ignore")
@@ -409,6 +410,23 @@ def tune_hyperparameters(X_train, y_train, n_iter=8, cv=2, verbose=1):
     tuned_models = {}
     tuning_results = []
 
+    # Check if we have at least 2 classes with enough samples
+    y_clean = pd.Series(y_train).dropna()
+    class_counts = y_clean.value_counts()
+    n_classes = len(class_counts)
+    min_class_count = class_counts.min() if len(class_counts) > 0 else 0
+
+    if n_classes < 2:
+        print(f"  ⚠️ Skipping tuning - only {n_classes} class found in training data")
+        print("     (No award winners in this dataset's training window)")
+        return tuned_models, tuning_results
+
+    if min_class_count < cv:
+        print(
+            f"  ⚠️ Skipping tuning - minority class has only {min_class_count} samples (need at least {cv} for CV)"
+        )
+        return tuned_models, tuning_results
+
     models_to_tune = {
         "Logistic Regression": LogisticRegression(max_iter=1000, random_state=42),
         "Random Forest": RandomForestClassifier(random_state=42),
@@ -452,8 +470,13 @@ def tune_hyperparameters(X_train, y_train, n_iter=8, cv=2, verbose=1):
             print(f"    Best params: {search.best_params_}")
 
         except Exception as e:
-            print(f"    ⚠️ Tuning failed: {e}")
-            tuned_models[model_name] = base_model.fit(X_train, y_train)
+            print(f"    ⚠️ Tuning failed: {str(e)[:80]}")
+            # Don't try to fit if we only have one class (would fail again)
+            if "one class" not in str(e).lower():
+                try:
+                    tuned_models[model_name] = base_model.fit(X_train, y_train)
+                except Exception:
+                    print(f"    ⚠️ Fallback fit also failed, skipping {model_name}")
 
     return tuned_models, tuning_results
 
@@ -492,7 +515,7 @@ def evaluate_baselines(X_train, y_train, X_test, y_test, verbose=True):
         try:
             y_proba = model.predict_proba(X_test)[:, 1]
             auc = roc_auc_score(y_test, y_proba) if len(np.unique(y_test)) > 1 else 0.5
-        except:
+        except (AttributeError, IndexError, ValueError):
             auc = 0.5
 
         results.append(
@@ -617,13 +640,13 @@ def statistical_significance_tests(
             # Paired t-test
             try:
                 t_stat, p_t = scipy_stats.ttest_rel(scores1, scores2)
-            except:
+            except (ValueError, TypeError):
                 t_stat, p_t = np.nan, np.nan
 
             # Wilcoxon test (non-parametric)
             try:
                 w_stat, p_w = scipy_stats.wilcoxon(scores1, scores2)
-            except:
+            except (ValueError, TypeError):
                 w_stat, p_w = np.nan, np.nan
 
             significant = p_t < alpha if not np.isnan(p_t) else False
@@ -852,24 +875,6 @@ def analyze_white_box_model(
 
 
 # ============================================================================
-# TRAINING TIME MEASUREMENT (Rubric: Other factors - time)
-# ============================================================================
-
-
-def train_with_timing(model, X_train, y_train, model_name="Model"):
-    """
-    Train model with timing measurement
-
-    Returns: trained model, training time in seconds
-    """
-    start_time = time.time()
-    model.fit(X_train, y_train)
-    train_time = time.time() - start_time
-
-    return model, train_time
-
-
-# ============================================================================
 # OVERFITTING ANALYSIS
 # ============================================================================
 
@@ -929,103 +934,6 @@ def analyze_overfitting(models, X_train, y_train, X_test, y_test):
         )
 
     return pd.DataFrame(results)
-
-
-def plot_learning_curves(models, X, y, cv=5, train_sizes=None):
-    """
-    Plot learning curves to visualize overfitting/underfitting
-    """
-    if train_sizes is None:
-        train_sizes = np.linspace(0.2, 1.0, 5)
-
-    n_models = len(models)
-    fig, axes = plt.subplots(2, 2, figsize=(14, 10))
-    fig.suptitle(
-        "Learning Curves (Overfitting Analysis)", fontsize=16, fontweight="bold"
-    )
-
-    for idx, (model_name, model) in enumerate(list(models.items())[:4]):
-        ax = axes[idx // 2, idx % 2]
-
-        try:
-            train_sizes_abs, train_scores, val_scores = learning_curve(
-                model.__class__(**model.get_params()),
-                X,
-                y,
-                cv=cv,
-                train_sizes=train_sizes,
-                scoring="f1",
-                n_jobs=-1,
-                random_state=42,
-            )
-
-            train_mean = np.mean(train_scores, axis=1)
-            train_std = np.std(train_scores, axis=1)
-            val_mean = np.mean(val_scores, axis=1)
-            val_std = np.std(val_scores, axis=1)
-
-            ax.fill_between(
-                train_sizes_abs,
-                train_mean - train_std,
-                train_mean + train_std,
-                alpha=0.1,
-                color="blue",
-            )
-            ax.fill_between(
-                train_sizes_abs,
-                val_mean - val_std,
-                val_mean + val_std,
-                alpha=0.1,
-                color="orange",
-            )
-
-            ax.plot(
-                train_sizes_abs, train_mean, "o-", color="blue", label="Training Score"
-            )
-            ax.plot(
-                train_sizes_abs,
-                val_mean,
-                "o-",
-                color="orange",
-                label="Validation Score",
-            )
-
-            # Calculate final gap
-            final_gap = train_mean[-1] - val_mean[-1]
-            gap_text = f"Gap: {final_gap:.3f}"
-            ax.text(
-                0.95,
-                0.05,
-                gap_text,
-                transform=ax.transAxes,
-                ha="right",
-                fontsize=10,
-                bbox=dict(boxstyle="round", facecolor="wheat", alpha=0.5),
-            )
-
-        except Exception as e:
-            ax.text(
-                0.5,
-                0.5,
-                f"Error: {str(e)[:30]}",
-                ha="center",
-                va="center",
-                transform=ax.transAxes,
-            )
-
-        ax.set_xlabel("Training Samples", fontweight="bold")
-        ax.set_ylabel("F1 Score", fontweight="bold")
-        ax.set_title(f"{model_name}", fontsize=12, fontweight="bold")
-        ax.legend(loc="lower right")
-        ax.set_ylim(0, 1)
-        ax.grid(True, alpha=0.3)
-
-    plt.tight_layout()
-    plt.savefig(
-        "/home/manjeri998/AC/award_winning_prediction/learning_curves.png", dpi=150
-    )
-    plt.show()
-    print("✅ Learning curves saved to learning_curves.png")
 
 
 # ============================================================================
@@ -1129,7 +1037,7 @@ def run_tuned_model_testing(
 
                 try:
                     auc = roc_auc_score(y_test, y_pred_proba)
-                except:
+                except ValueError:
                     auc = np.nan
 
                 windowed_results[dataset_name][model_name].append(
@@ -1256,7 +1164,7 @@ def run_model_testing(award_samples, windowed_feature_sets):
 
                 try:
                     auc = roc_auc_score(y_test, y_pred_proba)
-                except:
+                except ValueError:
                     auc = np.nan
 
                 windowed_results[dataset_name][model_name].append(

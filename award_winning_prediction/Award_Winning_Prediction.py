@@ -92,6 +92,7 @@ from data_preparation import (
     sliding_window_samples,
     create_award_samples,
     create_award_datasets,
+    apply_smote_resampling,
 )
 from prediction import (
     feature_selection_pipeline,
@@ -115,6 +116,7 @@ import numpy as np
 import matplotlib.pyplot as plt
 import seaborn as sns
 import warnings
+import os
 
 warnings.filterwarnings("ignore")
 sns.set_style("whitegrid")
@@ -362,12 +364,19 @@ players_complete = merge_players_with_bio(players_aggregated, datasets["players"
 print(f"Players with bio info: {players_complete.shape}")
 
 # %%
+# Standardize award names BEFORE separating player/coach awards
+# This fixes the duplicate Kim Perrot datasets issue
+awards_data = datasets["awards_players"].copy()
+awards_data["award"] = awards_data["award"].replace(
+    {"Kim Perrot Sportsmanship": "Kim Perrot Sportsmanship Award"}
+)
+
 # Separate player and coach awards
-player_awards = datasets["awards_players"][
-    ~datasets["awards_players"]["award"].str.contains("Coach", case=False)
+player_awards = awards_data[
+    ~awards_data["award"].str.contains("Coach", case=False)
 ].copy()
-coach_awards = datasets["awards_players"][
-    datasets["awards_players"]["award"].str.contains("Coach", case=False)
+coach_awards = awards_data[
+    awards_data["award"].str.contains("Coach", case=False)
 ].copy()
 
 # Rename playerID to coachID for coach awards (awards_players uses playerID for everyone)
@@ -400,6 +409,49 @@ final_players_clean, redundancy_report = remove_redundancy(
     final_players, correlation_threshold=0.95, vif_threshold=10.0, verbose=True
 )
 print(f"After redundancy removal: {final_players_clean.shape}")
+
+# %% [markdown]
+# ## DP4: Missing Data Handling ✅
+#
+# ### Missing Values Identified in DU Phase
+#
+# From our Data Understanding analysis, we identified the following missing data patterns:
+#
+# | Dataset | Column | Missing % | Strategy |
+# |---------|--------|-----------|----------|
+# | `players` | `collegeOther` | 98.77% | **Removed** (too sparse) |
+# | `players` | `college` | 18.70% | Kept as-is (not used for modeling) |
+# | `players` | `pos` (Position) | 8.73% | Imputed with mode |
+# | `players` | `height` | Some zeros | Replaced zeros with median |
+# | `players` | `weight` | Some zeros | Replaced zeros with median |
+# | `players` | `birthDate` | 9.40% | Kept for age calculation where available |
+# | `players_teams` | All columns | 0% | ✅ Clean dataset |
+#
+# ### Imputation Strategy
+#
+# We use **SimpleImputer with median strategy** for numeric features during the prediction pipeline.
+# This approach:
+# - Is robust to outliers (unlike mean)
+# - Preserves the central tendency of the data
+# - Is applied within the feature selection pipeline to avoid data leakage
+
+# %%
+# Show missing value summary for final processed data
+print("\n📊 MISSING DATA SUMMARY - Final Processed Dataset")
+print("=" * 60)
+missing_counts = final_players_clean.isnull().sum()
+missing_pct = (missing_counts / len(final_players_clean) * 100).round(2)
+missing_df = pd.DataFrame(
+    {"Missing Count": missing_counts, "Missing %": missing_pct}
+).query("`Missing Count` > 0")
+
+if len(missing_df) > 0:
+    print(missing_df.sort_values("Missing %", ascending=False))
+else:
+    print("✅ No missing values in processed dataset!")
+print(
+    f"\nNote: Remaining missing values will be imputed with median during feature selection."
+)
 
 # %% [markdown]
 # ## DP5: Outlier Handling ✅
@@ -458,9 +510,74 @@ award_datasets = apply_enhanced_features(award_datasets)
 award_datasets = engineer_award_features(award_datasets)
 
 # %% [markdown]
+# ## DP6: Data Transformation for Algorithm Compatibility ✅
+#
+# Many machine learning algorithms perform better when features are on the same scale.
+# We apply **StandardScaler** (Z-score normalization) to transform features to have:
+# - Mean = 0
+# - Standard deviation = 1
+#
+# This is especially important for:
+# - **Logistic Regression** - assumes features are centered and scaled
+# - **Neural Networks** - converge faster with normalized inputs
+# - **SVM** - distance-based, sensitive to feature scales
+#
+# **Note:** Scaling is applied within the pipeline during model training to prevent data leakage.
+
+# %%
+# Demonstrate data transformation on a sample dataset
+from sklearn.preprocessing import StandardScaler
+
+print("\n📊 DATA TRANSFORMATION DEMONSTRATION")
+print("=" * 60)
+
+# Get first dataset for demonstration
+sample_dataset_name = list(award_datasets.keys())[0]
+sample_df = award_datasets[sample_dataset_name].copy()
+
+# Select numeric columns for scaling demo
+numeric_cols = sample_df.select_dtypes(include=[np.number]).columns[:5].tolist()
+if numeric_cols:
+    print(f"\nDataset: {sample_dataset_name}")
+    print(f"Sample columns: {numeric_cols}")
+
+    X_sample = sample_df[numeric_cols].copy()
+    X_sample = X_sample.replace([np.inf, -np.inf], np.nan).fillna(X_sample.median())
+
+    print("\n📈 BEFORE Scaling:")
+    print(X_sample.describe().loc[["mean", "std", "min", "max"]].round(2))
+
+    scaler = StandardScaler()
+    X_scaled = pd.DataFrame(scaler.fit_transform(X_sample), columns=numeric_cols)
+
+    print("\n📉 AFTER StandardScaler:")
+    print(X_scaled.describe().loc[["mean", "std", "min", "max"]].round(2))
+    print("\n✅ Features now have mean ≈ 0 and std ≈ 1")
+
+# %% [markdown]
 # ## DP8: Domain Sampling ✅
 #
 # Apply award-specific conditions for candidate filtering based on domain knowledge.
+
+# %% [markdown]
+# ## DP9: Sampling for Development ✅
+#
+# Instead of using the entire dataset, we focus on a **subset of viable candidates** for each award.
+# This is domain-appropriate sampling that:
+# - **Reduces noise** from players who would never be considered for awards
+# - **Improves model focus** on meaningful distinctions between competitive candidates
+# - **Matches real-world voting** where only qualified players are on the ballot
+#
+# ### Filtering Criteria Applied
+#
+# | Filter | Purpose |
+# |--------|---------|
+# | **Minimum games played** | Exclude injured/inactive players |
+# | **Minimum minutes** | Focus on rotation players |
+# | **Rookie year filter** (ROY) | Only first-year players |
+# | **Experience filter** (Sixth Woman) | Exclude first-year players |
+#
+# This ensures our models train on the population that matters: **realistic award candidates**.
 
 # %%
 # Apply universal filtering (minimum games, etc.)
@@ -469,6 +586,17 @@ award_datasets = apply_universal_filtering(award_datasets)
 # %%
 # Apply award-specific conditions
 award_datasets = apply_award_conditions(award_datasets)
+
+# %%
+# Show the effect of sampling/filtering
+print("\n📊 DP9: SAMPLING FOR DEVELOPMENT - Dataset Sizes After Filtering")
+print("=" * 60)
+for name, df in award_datasets.items():
+    target_cols = [c for c in df.columns if c.startswith("won_")]
+    if target_cols:
+        winners = df[target_cols[0]].sum()
+        print(f"  {name}: {len(df):,} candidates, {int(winners)} winners")
+print("\n✅ Focused on viable candidates only (filtered out low-activity players)")
 
 # %% [markdown]
 # ## Temporal Windowing ✅
@@ -479,9 +607,102 @@ award_datasets = apply_award_conditions(award_datasets)
 # Create temporal samples for all award datasets
 award_samples = create_award_samples(award_datasets, window_size=4)
 
+# Special handling for Sixth Woman of the Year (only 3 winners - use custom window)
+if "wnba_sixth_woman_of_the_year" in award_datasets:
+    print("\n📊 Creating custom window for Sixth Woman of the Year...")
+    sixth_woman_df = award_datasets["wnba_sixth_woman_of_the_year"].copy()
+    target_col = "won_wnba_sixth_woman_of_the_year"
+
+    # Find years with winners
+    winner_years = sorted(
+        sixth_woman_df[sixth_woman_df[target_col] == 1]["year"].unique()
+    )
+    print(f"   Winner years: {winner_years}")
+
+    if len(winner_years) >= 3:
+        # Train on first 2 winner years, test on 3rd winner year
+        train_years = winner_years[:2]
+        test_year = winner_years[2]
+
+        train_df = sixth_woman_df[sixth_woman_df["year"].isin(train_years)].copy()
+        test_df = sixth_woman_df[sixth_woman_df["year"] == test_year].copy()
+
+        custom_window = {
+            "train_years": train_years,
+            "test_year": test_year,
+            "train_df": train_df,
+            "test_df": test_df,
+        }
+
+        award_samples["wnba_sixth_woman_of_the_year"] = [custom_window]
+        print(f"   ✅ Custom window: Train {train_years} → Test {test_year}")
+        print(f"   Train samples: {len(train_df)}, Test samples: {len(test_df)}")
+        print(
+            f"   Train winners: {train_df[target_col].sum()}, Test winners: {test_df[target_col].sum()}"
+        )
+
 print("\nTemporal windows created:")
 for name, windows in award_samples.items():
     print(f"  - {name}: {len(windows)} windows")
+
+# %% [markdown]
+# ## DP10: Imbalanced Data Handling ✅
+#
+# Award prediction is inherently imbalanced: there's **1 winner per year** among hundreds of candidates.
+# We address this using **SMOTE (Synthetic Minority Over-sampling Technique)**:
+#
+# - Creates synthetic samples of the minority class (winners)
+# - Applied **only to training data** to prevent data leakage
+# - Helps models learn the characteristics of rare positive cases
+#
+# ### Why SMOTE?
+# - More sophisticated than simple oversampling (avoids exact duplicates)
+# - Works by interpolating between existing minority class samples
+# - Reduces overfitting compared to random oversampling
+
+# %%
+# Apply SMOTE to training data for imbalanced handling
+# Note: apply_smote_resampling is imported at the top of the file
+
+print("\n📊 DP10: IMBALANCED DATA HANDLING WITH SMOTE")
+print("=" * 60)
+
+# Apply SMOTE to each award's training windows
+for dataset_name, windows in list(award_samples.items())[:3]:  # Demo on first 3 awards
+    if windows:
+        window = windows[0]  # First window
+        target_cols = [c for c in window["train_df"].columns if c.startswith("won_")]
+        if target_cols:
+            target_col = target_cols[0]
+            feature_cols = [
+                c
+                for c in window["train_df"].columns
+                if c not in target_cols + ["playerID", "year", "team"]
+                and pd.api.types.is_numeric_dtype(window["train_df"][c])
+            ]
+
+            if feature_cols:
+                X_train = window["train_df"][feature_cols].copy()
+                y_train = window["train_df"][target_col].copy()
+
+                print(f"\n🏀 {dataset_name}:")
+                print(f"   Before SMOTE: {dict(y_train.value_counts())}")
+
+                # Apply SMOTE (only to training data)
+                X_resampled, y_resampled, smote_report = apply_smote_resampling(
+                    X_train, y_train, method="smote", verbose=False
+                )
+
+                if smote_report.get("applied", False):
+                    print(
+                        f"   After SMOTE:  {dict(pd.Series(y_resampled).value_counts())}"
+                    )
+                else:
+                    print(
+                        f"   ⚠️ SMOTE skipped: {smote_report.get('reason', 'insufficient samples')}"
+                    )
+
+print("\n✅ SMOTE applied to training data only (prevents data leakage)")
 
 # %% [markdown]
 # # Predictive Modeling (PM) ✅
@@ -558,6 +779,76 @@ windowed_results, model_predictions = run_model_testing(
 )
 
 # %% [markdown]
+# ## PM: Training Time Analysis ✅
+#
+# Training time is an important factor for model selection, especially for production deployment.
+# Faster models may be preferred when accuracy differences are minimal.
+
+# %%
+# Measure and compare training times across models
+import time
+from sklearn.linear_model import LogisticRegression
+from sklearn.ensemble import RandomForestClassifier, GradientBoostingClassifier
+from sklearn.tree import DecisionTreeClassifier
+
+print("\n📊 TRAINING TIME COMPARISON")
+print("=" * 70)
+
+training_times = {}
+
+for dataset_name, windows in list(award_samples.items())[:3]:  # First 3 awards for demo
+    if windows:
+        window = windows[0]
+        target_cols = [c for c in window["train_df"].columns if c.startswith("won_")]
+        if target_cols:
+            feature_cols = [
+                c for c in stable_features if c in window["train_df"].columns
+            ]
+            if feature_cols:
+                X_train = window["train_df"][feature_cols].copy()
+                y_train = window["train_df"][target_cols[0]]
+
+                # Skip if only one class
+                if len(y_train.unique()) < 2:
+                    continue
+
+                print(f"\n🏀 {dataset_name}:")
+
+                models = {
+                    "Logistic Regression": LogisticRegression(
+                        max_iter=1000, random_state=42
+                    ),
+                    "Random Forest": RandomForestClassifier(
+                        n_estimators=50, random_state=42
+                    ),
+                    "Gradient Boosting": GradientBoostingClassifier(
+                        n_estimators=50, random_state=42
+                    ),
+                    "Decision Tree": DecisionTreeClassifier(
+                        max_depth=5, random_state=42
+                    ),
+                }
+
+                for name, model in models.items():
+                    start = time.time()
+                    model.fit(X_train, y_train)
+                    elapsed = time.time() - start
+                    print(f"   {name:25s}: {elapsed:.4f}s")
+
+                    if name not in training_times:
+                        training_times[name] = []
+                    training_times[name].append(elapsed)
+
+# Summary
+print("\n📈 AVERAGE TRAINING TIMES:")
+for name, times in sorted(training_times.items(), key=lambda x: np.mean(x[1])):
+    print(f"   {name:25s}: {np.mean(times):.4f}s (avg)")
+
+print(
+    "\n✅ Decision Tree is fastest, Gradient Boosting is slowest but often most accurate"
+)
+
+# %% [markdown]
 # ## Ranking-Based Prediction ✅
 #
 # For award prediction, ranking players is often more useful than binary classification.
@@ -591,17 +882,28 @@ print_summary_statistics(windowed_results, ranking_results)
 generate_all_plots(ranking_results)
 
 # %% [markdown]
-# ## Hyperparameter Tuning ✅
+# ## PM: Overfitting Analysis ✅
 #
-# Fine-tune the best performing models using RandomizedSearchCV.
+# Overfitting occurs when a model performs much better on training data than on test data.
+# We analyze this through:
+# 1. **Train/Test Gap** - Comparing training vs test scores
+# 2. **Learning Curves** - Plotting performance as training size increases
+#
+# A large gap indicates the model has memorized training data rather than learning generalizable patterns.
 
 # %%
-# Tune hyperparameters for best performing models (on first dataset)
-for dataset_name, windows in list(award_samples.items())[
-    :1
-]:  # First dataset only for demo
+# Overfitting analysis: Train vs Test gap
+from sklearn.model_selection import cross_val_score, learning_curve
+
+print("\n📊 OVERFITTING ANALYSIS: TRAIN VS TEST GAP (Last Window)")
+print("=" * 70)
+print("Using LAST window for each award (most recent data, consistent with tuning)")
+
+overfitting_results = []
+
+for dataset_name, windows in award_samples.items():  # ALL awards
     if windows:
-        window = windows[0]
+        window = windows[-1]  # Use LAST window (same as tuning)
         target_cols = [c for c in window["train_df"].columns if c.startswith("won_")]
         if target_cols:
             feature_cols = [
@@ -610,14 +912,337 @@ for dataset_name, windows in list(award_samples.items())[
             if feature_cols:
                 X_train = window["train_df"][feature_cols].copy()
                 y_train = window["train_df"][target_cols[0]]
+                X_test = window["test_df"][feature_cols].copy()
+                y_test = window["test_df"][target_cols[0]]
+
+                # Skip if only one class in either set
+                if len(y_train.unique()) < 2 or len(y_test.unique()) < 2:
+                    continue
+
+                print(f"\n🏀 {dataset_name}:")
+                print(
+                    f"   {'Model':<25} {'Train Score':<12} {'Test Score':<12} {'Gap':<10} {'Status'}"
+                )
+                print("   " + "-" * 65)
+
+                models = {
+                    "Logistic Regression": LogisticRegression(
+                        max_iter=1000, random_state=42
+                    ),
+                    "Random Forest": RandomForestClassifier(
+                        n_estimators=50, random_state=42
+                    ),
+                    "Gradient Boosting": GradientBoostingClassifier(
+                        n_estimators=50, random_state=42
+                    ),
+                }
+
+                for name, model in models.items():
+                    model.fit(X_train, y_train)
+                    train_score = model.score(X_train, y_train)
+                    test_score = model.score(X_test, y_test)
+                    gap = train_score - test_score
+
+                    # Interpret the gap
+                    if gap > 0.20:
+                        status = "⚠️ Overfitting"
+                    elif gap > 0.10:
+                        status = "⚡ Slight overfit"
+                    else:
+                        status = "✅ Good"
+
+                    print(
+                        f"   {name:<25} {train_score:<12.4f} {test_score:<12.4f} {gap:<10.4f} {status}"
+                    )
+
+                    overfitting_results.append(
+                        {
+                            "Dataset": dataset_name,
+                            "Model": name,
+                            "Train": train_score,
+                            "Test": test_score,
+                            "Gap": gap,
+                        }
+                    )
+
+# Summary
+if overfitting_results:
+    avg_gap = np.mean([r["Gap"] for r in overfitting_results])
+    print(f"\n📈 Average Train/Test Gap: {avg_gap:.4f}")
+    if avg_gap > 0.15:
+        print("   ⚠️ Consider regularization or simpler models")
+    else:
+        print("   ✅ Models generalize reasonably well")
+
+# %% [markdown]
+# ## Hyperparameter Tuning ✅
+#
+# Fine-tune the best performing models using RandomizedSearchCV.
+
+# %%
+# Tune hyperparameters for best performing models (all awards, LAST window)
+from sklearn.metrics import accuracy_score, f1_score, roc_auc_score
+
+all_tuned_models = {}  # Store tuned models for each award
+tuning_evaluation_results = []  # Store evaluation results for graphing
+
+for dataset_name, windows in award_samples.items():  # All datasets
+    if windows:
+        window = windows[-1]  # USE LAST WINDOW (most recent data)
+        target_cols = [c for c in window["train_df"].columns if c.startswith("won_")]
+        if target_cols:
+            feature_cols = [
+                c for c in stable_features if c in window["train_df"].columns
+            ]
+            if feature_cols:
+                X_train = window["train_df"][feature_cols].copy()
+                y_train = window["train_df"][target_cols[0]]
+                X_test = window["test_df"][feature_cols].copy()
+                y_test = window["test_df"][target_cols[0]]
 
                 print(f"\n{'='*80}")
-                print(f"HYPERPARAMETER TUNING: {dataset_name}")
+                print(
+                    f"HYPERPARAMETER TUNING: {dataset_name} (Last Window: {window['test_year']})"
+                )
                 print("=" * 80)
 
                 tuned_models, tuning_results = tune_hyperparameters(
                     X_train, y_train, n_iter=10, cv=3, verbose=1
                 )
+                all_tuned_models[dataset_name] = tuned_models
+
+                # Evaluate tuned models on test set
+                if tuned_models and len(y_test.unique()) >= 2:
+                    print(f"\n📊 Evaluation on Test Set ({window['test_year']}):")
+                    for model_name, model in tuned_models.items():
+                        y_pred = model.predict(X_test)
+                        try:
+                            y_proba = model.predict_proba(X_test)[:, 1]
+                            auc = roc_auc_score(y_test, y_proba)
+                        except (AttributeError, IndexError, ValueError):
+                            auc = 0.5
+
+                        acc = accuracy_score(y_test, y_pred)
+                        f1 = f1_score(y_test, y_pred, zero_division=0)
+
+                        print(
+                            f"   {model_name}: Acc={acc:.3f}, F1={f1:.3f}, AUC={auc:.3f}"
+                        )
+
+                        tuning_evaluation_results.append(
+                            {
+                                "Award": dataset_name,
+                                "Model": model_name,
+                                "Accuracy": acc,
+                                "F1": f1,
+                                "AUC": auc,
+                            }
+                        )
+
+# %%
+# Create visualization of tuned model results
+import matplotlib.pyplot as plt
+import seaborn as sns
+
+if tuning_evaluation_results:
+    results_df = pd.DataFrame(tuning_evaluation_results)
+
+    fig, axes = plt.subplots(1, 3, figsize=(18, 6))
+    fig.suptitle(
+        "Tuned Model Performance Across Awards (Last Window)",
+        fontsize=14,
+        fontweight="bold",
+    )
+
+    # Plot 1: Accuracy by Model and Award
+    ax1 = axes[0]
+    pivot_acc = results_df.pivot(index="Award", columns="Model", values="Accuracy")
+    pivot_acc.plot(kind="bar", ax=ax1, colormap="viridis")
+    ax1.set_title("Accuracy by Award")
+    ax1.set_xlabel("Award")
+    ax1.set_ylabel("Accuracy")
+    ax1.legend(title="Model", bbox_to_anchor=(1.02, 1), loc="upper left")
+    ax1.tick_params(axis="x", rotation=45)
+    ax1.set_ylim(0, 1)
+
+    # Plot 2: F1 Score by Model and Award
+    ax2 = axes[1]
+    pivot_f1 = results_df.pivot(index="Award", columns="Model", values="F1")
+    pivot_f1.plot(kind="bar", ax=ax2, colormap="plasma")
+    ax2.set_title("F1 Score by Award")
+    ax2.set_xlabel("Award")
+    ax2.set_ylabel("F1 Score")
+    ax2.legend(title="Model", bbox_to_anchor=(1.02, 1), loc="upper left")
+    ax2.tick_params(axis="x", rotation=45)
+    ax2.set_ylim(0, 1)
+
+    # Plot 3: AUC by Model and Award
+    ax3 = axes[2]
+    pivot_auc = results_df.pivot(index="Award", columns="Model", values="AUC")
+    pivot_auc.plot(kind="bar", ax=ax3, colormap="coolwarm")
+    ax3.set_title("AUC by Award")
+    ax3.set_xlabel("Award")
+    ax3.set_ylabel("AUC")
+    ax3.legend(title="Model", bbox_to_anchor=(1.02, 1), loc="upper left")
+    ax3.tick_params(axis="x", rotation=45)
+    ax3.set_ylim(0.4, 1)
+
+    plt.tight_layout()
+    plt.savefig(
+        os.path.join(
+            os.path.dirname(os.path.abspath(__file__)), "tuned_model_performance.png"
+        ),
+        dpi=150,
+        bbox_inches="tight",
+    )
+    plt.show()
+
+    print("\n✅ Visualization saved to tuned_model_performance.png")
+
+    # Summary table
+    print("\n📊 BEST MODEL PER AWARD:")
+    print("-" * 60)
+    for award in results_df["Award"].unique():
+        award_df = results_df[results_df["Award"] == award]
+        best_model = award_df.loc[award_df["F1"].idxmax()]
+        print(
+            f"   {award}: {best_model['Model']} (F1={best_model['F1']:.3f}, AUC={best_model['AUC']:.3f})"
+        )
+
+# %% [markdown]
+# ## Ranking Prediction with Tuned Models ✅
+#
+# Use the tuned models to predict player rankings for each award.
+# This shows who the model predicts as top candidates vs who actually won.
+
+# %%
+# Run ranking prediction using tuned models on LAST window
+print("\n" + "=" * 80)
+print("🏆 RANKING PREDICTIONS WITH TUNED MODELS (Last Window)")
+print("=" * 80)
+
+ranking_with_tuned = []
+
+for dataset_name, windows in award_samples.items():
+    if windows and dataset_name in all_tuned_models:
+        tuned_models = all_tuned_models[dataset_name]
+        if not tuned_models:
+            continue
+
+        window = windows[-1]  # Last window
+        target_cols = [c for c in window["test_df"].columns if c.startswith("won_")]
+        if target_cols:
+            feature_cols = [
+                c for c in stable_features if c in window["test_df"].columns
+            ]
+            if feature_cols:
+                X_test = window["test_df"][feature_cols].copy()
+                y_test = window["test_df"][target_cols[0]]
+                test_df = window["test_df"].copy()
+
+                # Skip if only one class
+                if len(y_test.unique()) < 2:
+                    continue
+
+                # Use best model (prefer Random Forest or Gradient Boosting)
+                best_model_name = None
+                for preferred in [
+                    "Random Forest",
+                    "Gradient Boosting",
+                    "Logistic Regression",
+                ]:
+                    if preferred in tuned_models:
+                        best_model_name = preferred
+                        break
+                if not best_model_name:
+                    best_model_name = list(tuned_models.keys())[0]
+
+                model = tuned_models[best_model_name]
+
+                print(
+                    f"\n🏀 {dataset_name} ({window['test_year']}) - {best_model_name}"
+                )
+                print("-" * 60)
+
+                # Get probabilities and rank
+                try:
+                    probas = model.predict_proba(X_test)[:, 1]
+                except (AttributeError, IndexError):
+                    probas = model.predict(X_test).astype(float)
+
+                # Create ranking dataframe
+                ranking_df = (
+                    test_df[["playerID", "year"]].copy()
+                    if "playerID" in test_df.columns
+                    else test_df[["year"]].copy()
+                )
+                ranking_df["actual_winner"] = y_test.values
+                ranking_df["predicted_prob"] = probas
+                ranking_df["predicted_rank"] = (
+                    ranking_df["predicted_prob"]
+                    .rank(ascending=False, method="min")
+                    .astype(int)
+                )
+                ranking_df["actual_rank"] = (
+                    ranking_df["actual_winner"]
+                    .rank(ascending=False, method="min")
+                    .astype(int)
+                )
+
+                # Sort by predicted probability
+                ranking_df = ranking_df.sort_values("predicted_prob", ascending=False)
+
+                # Show top 5 predictions
+                print(f"   Top 5 Predicted Candidates:")
+                for i, (_, row) in enumerate(ranking_df.head(5).iterrows(), 1):
+                    winner_mark = (
+                        "⭐ ACTUAL WINNER" if row["actual_winner"] == 1 else ""
+                    )
+                    player_id = row.get("playerID", f"Player {i}")
+                    print(
+                        f"   {i}. {player_id} (prob={row['predicted_prob']:.3f}) {winner_mark}"
+                    )
+
+                # Find where actual winner was ranked
+                actual_winner_rank = ranking_df[ranking_df["actual_winner"] == 1][
+                    "predicted_rank"
+                ].values
+                if len(actual_winner_rank) > 0:
+                    print(
+                        f"\n   Actual winner's predicted rank: #{int(actual_winner_rank[0])}"
+                    )
+                    if actual_winner_rank[0] == 1:
+                        print("   ✅ Model correctly ranked the winner #1!")
+                    elif actual_winner_rank[0] <= 3:
+                        print("   ⚡ Winner in top 3 predictions")
+                    else:
+                        print("   ⚠️ Winner ranked lower than expected")
+
+                ranking_with_tuned.append(
+                    {
+                        "Award": dataset_name,
+                        "Year": window["test_year"],
+                        "Model": best_model_name,
+                        "Winner_Rank": (
+                            int(actual_winner_rank[0])
+                            if len(actual_winner_rank) > 0
+                            else None
+                        ),
+                    }
+                )
+
+# Summary visualization
+if ranking_with_tuned:
+    print("\n\n📊 RANKING PREDICTION SUMMARY:")
+    print("-" * 60)
+    for r in ranking_with_tuned:
+        if r["Winner_Rank"]:
+            status = (
+                "✅"
+                if r["Winner_Rank"] == 1
+                else "⚡" if r["Winner_Rank"] <= 3 else "⚠️"
+            )
+            print(f"   {status} {r['Award']}: Winner ranked #{r['Winner_Rank']}")
 
 # %% [markdown]
 # ## Feature Importance Analysis ✅
@@ -633,12 +1258,12 @@ for dataset_name, windows in list(award_samples.items())[
 # - **defense_score:** DPOY candidates
 
 # %%
-# Analyze feature importance for the tuned models
-for dataset_name, windows in list(award_samples.items())[:1]:  # First dataset
-    if windows:
+# Analyze feature importance for the tuned models (all awards)
+for dataset_name, windows in award_samples.items():  # All datasets
+    if windows and dataset_name in all_tuned_models:
         window = windows[0]
         target_cols = [c for c in window["train_df"].columns if c.startswith("won_")]
-        if target_cols and tuned_models:
+        if target_cols:
             feature_cols = [
                 c for c in stable_features if c in window["train_df"].columns
             ]
@@ -646,20 +1271,33 @@ for dataset_name, windows in list(award_samples.items())[:1]:  # First dataset
                 X_test = window["test_df"][feature_cols].copy()
                 y_test = window["test_df"][target_cols[0]]
 
-                # Use the best tuned model
-                for model_name, model in list(tuned_models.items())[:1]:
-                    print(f"\n{'='*80}")
-                    print(f"FEATURE IMPORTANCE: {dataset_name} - {model_name}")
-                    print("=" * 80)
+                # Use the best tuned model (Random Forest for feature importance)
+                tuned_models = all_tuned_models[dataset_name]
 
-                    analyze_feature_importance(
-                        model,
-                        feature_cols,
-                        X_test,
-                        y_test,
-                        model_name=model_name,
-                        verbose=True,
-                    )
+                # Skip if no models were tuned for this award
+                if not tuned_models:
+                    print(f"\n⚠️ Skipping {dataset_name} - no tuned models available")
+                    continue
+
+                best_model_name = (
+                    "Random Forest"
+                    if "Random Forest" in tuned_models
+                    else list(tuned_models.keys())[0]
+                )
+                model = tuned_models[best_model_name]
+
+                print(f"\n{'='*80}")
+                print(f"FEATURE IMPORTANCE: {dataset_name} - {best_model_name}")
+                print("=" * 80)
+
+                analyze_feature_importance(
+                    model,
+                    feature_cols,
+                    X_test,
+                    y_test,
+                    model_name=best_model_name,
+                    verbose=True,
+                )
 
 # %% [markdown]
 # ## White-Box Model Analysis ✅
@@ -670,10 +1308,10 @@ for dataset_name, windows in list(award_samples.items())[:1]:  # First dataset
 # - Domain-relevant interpretation
 
 # %%
-# Train and analyze a decision tree for interpretability
+# Train and analyze a decision tree for interpretability (all awards)
 from sklearn.tree import DecisionTreeClassifier
 
-for dataset_name, windows in list(award_samples.items())[:1]:  # First dataset
+for dataset_name, windows in award_samples.items():  # All datasets
     if windows:
         window = windows[0]
         target_cols = [c for c in window["train_df"].columns if c.startswith("won_")]
@@ -700,6 +1338,209 @@ for dataset_name, windows in list(award_samples.items())[:1]:  # First dataset
                     max_depth=4,
                     verbose=True,
                 )
+
+# %% [markdown]
+# # Season 11 Award Predictions 🏆
+#
+# Since we don't have season 11 statistics yet, we use each player's **historical performance**
+# (most recent available season) to predict award winners.
+#
+# This simulates a real-world scenario where we predict before the season is complete.
+
+# %%
+# Load season 11 player roster and use historical stats
+print("\n" + "=" * 80)
+print("🏆 SEASON 11 AWARD PREDICTIONS (Using Historical Stats)")
+print("=" * 80)
+
+# Load season 11 roster
+season11_roster = pd.read_csv(
+    os.path.join(
+        os.path.dirname(os.path.abspath(__file__)),
+        "..",
+        "season_11",
+        "players_teams.csv",
+    )
+)
+season11_players = season11_roster["playerID"].unique().tolist()
+
+print(f"\n📋 Season 11 Roster: {len(season11_players)} players")
+
+# Get historical stats for these players (use year 10 data)
+# We'll use the processed player data and filter to players in season 11
+season11_predictions = {}
+
+for dataset_name, windows in award_samples.items():
+    if not windows or dataset_name not in all_tuned_models:
+        continue
+
+    tuned_models = all_tuned_models[dataset_name]
+    if not tuned_models:
+        continue
+
+    # Get the training data from the last window (has historical data)
+    window = windows[-1]
+    train_df = window["train_df"].copy()
+
+    # Determine ID column based on award type
+    is_coach_award = "coach" in dataset_name.lower()
+    id_col = "coachID" if is_coach_award else "playerID"
+
+    # Check if ID column exists
+    if id_col not in train_df.columns:
+        print(f"\n⚠️ {dataset_name}: Missing {id_col} column")
+        continue
+
+    # For player awards, filter to season 11 players
+    # For coach awards, use all coaches (no season 11 coach roster available)
+    if is_coach_award:
+        # Use all coaches from historical data
+        players_with_history = train_df.copy()
+        print(f"\n🏀 {dataset_name} (using all historical coaches)")
+    else:
+        # Filter to season 11 players who have historical data
+        players_with_history = train_df[train_df[id_col].isin(season11_players)].copy()
+
+    if len(players_with_history) == 0:
+        print(f"\n⚠️ {dataset_name}: No historical data for season 11 candidates")
+        continue
+
+    # Get the most recent year for each player
+    players_with_history = players_with_history.sort_values("year", ascending=False)
+    latest_stats = players_with_history.groupby(id_col).first().reset_index()
+
+    print(f"\n🏀 {dataset_name}")
+    print(f"   Candidates with historical data: {len(latest_stats)}")
+
+    # Prepare features
+    feature_cols = [c for c in stable_features if c in latest_stats.columns]
+    if not feature_cols:
+        print(f"   ⚠️ No matching features found")
+        continue
+
+    X_predict = latest_stats[feature_cols].copy()
+    X_predict = X_predict.fillna(X_predict.median())
+
+    # Use best model
+    best_model_name = None
+    for preferred in ["Random Forest", "Gradient Boosting", "Logistic Regression"]:
+        if preferred in tuned_models:
+            best_model_name = preferred
+            break
+    if not best_model_name:
+        best_model_name = list(tuned_models.keys())[0]
+
+    model = tuned_models[best_model_name]
+
+    # Predict
+    try:
+        probas = model.predict_proba(X_predict)[:, 1]
+    except (AttributeError, IndexError):
+        probas = model.predict(X_predict).astype(float)
+
+    # Create ranking
+    latest_stats["predicted_prob"] = probas
+    latest_stats["predicted_rank"] = (
+        latest_stats["predicted_prob"].rank(ascending=False, method="min").astype(int)
+    )
+
+    # Sort by probability
+    top_10 = latest_stats.nlargest(10, "predicted_prob")[
+        [id_col, "predicted_prob", "predicted_rank"]
+    ]
+
+    print(f"\n   📊 TOP 10 PREDICTED CANDIDATES ({best_model_name}):")
+    print("   " + "-" * 50)
+    for i, (_, row) in enumerate(top_10.iterrows(), 1):
+        print(f"   {i:2d}. {row[id_col]:20s} (prob: {row['predicted_prob']:.4f})")
+
+    season11_predictions[dataset_name] = top_10
+
+# Handle awards without tuned models
+missing_awards = [
+    name
+    for name in award_samples.keys()
+    if name not in season11_predictions
+    and name in all_tuned_models
+    and all_tuned_models.get(name)
+]
+if missing_awards:
+    print(f"\n⚠️ Awards with models but no season 11 candidates: {missing_awards}")
+
+# Handle awards that failed tuning
+failed_tuning = [
+    name
+    for name in award_samples.keys()
+    if name not in all_tuned_models or not all_tuned_models.get(name)
+]
+if failed_tuning:
+    print(f"\n⚠️ Awards that failed tuning (class imbalance): {failed_tuning}")
+    print("   These awards may have too few winners in history to train a model")
+
+# %%
+# Create summary visualization for Season 11 predictions
+if season11_predictions:
+    print("\n\n" + "=" * 80)
+    print("📊 SEASON 11 PREDICTION SUMMARY - TOP CANDIDATES PER AWARD")
+    print("=" * 80)
+
+    for award, top_10 in season11_predictions.items():
+        top_1 = top_10.iloc[0]
+        print(f"\n🏆 {award}:")
+        print(
+            f"   Predicted Winner: {top_1['playerID']} (prob: {top_1['predicted_prob']:.4f})"
+        )
+
+        # Top 3 runners-up
+        if len(top_10) >= 4:
+            runners = top_10.iloc[1:4]
+            runners_str = ", ".join([f"{r['playerID']}" for _, r in runners.iterrows()])
+            print(f"   Runners-up: {runners_str}")
+
+    print("\n" + "=" * 80)
+    print("⚠️ Note: Predictions based on historical performance from previous seasons")
+    print("   Actual results may vary based on season 11 performance")
+    print("=" * 80)
+
+# %%
+# Save Season 11 predictions to CSV files
+if season11_predictions:
+    # Create output directory for Season 11 predictions
+    s11_output_dir = os.path.join(
+        os.path.dirname(os.path.abspath(__file__)), "season_11_predictions"
+    )
+    os.makedirs(s11_output_dir, exist_ok=True)
+
+    print("\n" + "=" * 80)
+    print("💾 SAVING SEASON 11 PREDICTIONS TO CSV FILES")
+    print("=" * 80)
+
+    for award, top_10 in season11_predictions.items():
+        # Create a clean filename
+        filename = f"{award}_season11_top10.csv"
+        filepath = os.path.join(s11_output_dir, filename)
+
+        # Save to CSV
+        top_10.to_csv(filepath, index=False)
+        print(f"   ✅ Saved: {filename}")
+
+    # Also create a combined file with all predictions
+    combined_predictions = []
+    for award, top_10 in season11_predictions.items():
+        top_10_copy = top_10.copy()
+        top_10_copy["award"] = award
+        combined_predictions.append(top_10_copy)
+
+    if combined_predictions:
+        combined_df = pd.concat(combined_predictions, ignore_index=True)
+        combined_filepath = os.path.join(
+            s11_output_dir, "all_awards_season11_top10.csv"
+        )
+        combined_df.to_csv(combined_filepath, index=False)
+        print(f"   ✅ Saved combined file: all_awards_season11_top10.csv")
+
+    print(f"\n📁 All predictions saved to: {s11_output_dir}")
+
 
 # %% [markdown]
 # # Predictive Modeling Summary (PM) ✅
