@@ -1105,31 +1105,44 @@ def safe_division_processing(df):
 
 
 def create_impact_score(df):
-    """Create impact score feature"""
-    df["impact_score"] = (
-        df["points"]
-        + df["rebounds"]
-        + df["assists"]
-        + df["steals"]
-        + df["blocks"]
-        + df["threeMade"]
-        + df["fgMade"]
-        + df["ftMade"]
-        - df["turnovers"] * 4
-        - df["PF"] * 3
-    ) + (
-        df["PostPoints"]
-        + df["PostRebounds"]
-        + df["PostAssists"]
-        + df["PostSteals"]
-        + df["PostBlocks"]
-        + df["PostthreeMade"]
-        + df["PostfgMade"]
-        + df["PostftMade"]
-        - df["PostTurnovers"] * 4
-        - df["PostPF"] * 3
+    """Create impact score feature - handles missing columns gracefully"""
+    df = df.copy()
+
+    # Helper function to safely get column values (returns 0 if column missing)
+    def safe_col(col_name):
+        return df[col_name] if col_name in df.columns else 0
+
+    # Regular season stats
+    regular_score = (
+        safe_col("points")
+        + safe_col("rebounds")
+        + safe_col("assists")
+        + safe_col("steals")
+        + safe_col("blocks")
+        + safe_col("threeMade")
+        + safe_col("fgMade")
+        + safe_col("ftMade")
+        - safe_col("turnovers") * 4
+        - safe_col("PF") * 3
     )
+
+    # Post-season stats
+    post_score = (
+        safe_col("PostPoints")
+        + safe_col("PostRebounds")
+        + safe_col("PostAssists")
+        + safe_col("PostSteals")
+        + safe_col("PostBlocks")
+        + safe_col("PostthreeMade")
+        + safe_col("PostfgMade")
+        + safe_col("PostftMade")
+        - safe_col("PostTurnovers") * 4
+        - safe_col("PostPF") * 3
+    )
+
+    df["impact_score"] = regular_score + post_score
     df.replace([np.inf, -np.inf], 0, inplace=True)
+    df["impact_score"] = df["impact_score"].fillna(0)
     return df
 
 
@@ -1195,15 +1208,20 @@ def engineer_award_features(award_datasets):
         df["is_rookie"] = (
             df["year"] == df.groupby("playerID")["year"].transform("min")
         ).astype(int)
+
+        # Safe column access
+        def safe_col(d, col):
+            return d[col] if col in d.columns else 0
+
         df["rookie_impact"] = (
-            df["points"]
-            + df["rebounds"]
-            + df["assists"]
-            + df["steals"]
-            + df["blocks"]
-            + df["threeMade"]
-            + df["fgMade"]
-            - df["turnovers"]
+            safe_col(df, "points")
+            + safe_col(df, "rebounds")
+            + safe_col(df, "assists")
+            + safe_col(df, "steals")
+            + safe_col(df, "blocks")
+            + safe_col(df, "threeMade")
+            + safe_col(df, "fgMade")
+            - safe_col(df, "turnovers")
         ) * df["is_rookie"]
         award_datasets["rookie_of_the_year"] = df.copy()
 
@@ -1211,14 +1229,19 @@ def engineer_award_features(award_datasets):
     if "sixth_woman_of_the_year" in award_datasets:
         df = award_datasets["sixth_woman_of_the_year"].copy()
         df = safe_division_processing(df)
+
+        # Safe column access
+        def safe_col(d, col):
+            return d[col] if col in d.columns else 0
+
         df["bench_impact"] = (
-            df["points"]
-            + df["rebounds"]
-            + df["assists"]
-            + df["steals"]
-            + df["blocks"]
-            + df["threeMade"]
-            - df["turnovers"]
+            safe_col(df, "points")
+            + safe_col(df, "rebounds")
+            + safe_col(df, "assists")
+            + safe_col(df, "steals")
+            + safe_col(df, "blocks")
+            + safe_col(df, "threeMade")
+            - safe_col(df, "turnovers")
         ) / (df["minutes"] / df["GP"])
         df.replace([np.inf, -np.inf], 0, inplace=True)
         award_datasets["sixth_woman_of_the_year"] = df.copy()

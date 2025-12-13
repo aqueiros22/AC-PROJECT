@@ -348,6 +348,20 @@ MODELS = {
     ),
 }
 
+# RANKING MODELS (models that support probability prediction for ranking)
+RANKING_MODELS = {
+    "Logistic Regression": LogisticRegression(max_iter=1000, random_state=42),
+    "Random Forest": RandomForestClassifier(
+        n_estimators=50, max_depth=8, random_state=42
+    ),
+    "Gradient Boosting": GradientBoostingClassifier(
+        n_estimators=50, max_depth=4, random_state=42
+    ),
+    "Neural Network": MLPClassifier(
+        hidden_layer_sizes=(64,), max_iter=500, random_state=42
+    ),
+}
+
 # ============================================================================
 # HYPERPARAMETER GRIDS FOR TUNING
 # ============================================================================
