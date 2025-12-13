@@ -1,0 +1,13 @@
+year,lgID,tmID,franchID,confID,name,arena,Team_Score_prev,prev_rank
+11,WNBA,ATL,ATL,EA,Atlanta Dream ,Philips Arena,14.434314122920924,2.0
+11,WNBA,CHI,CHI,EA,Chicago Sky ,Allstate Arena,11.217512018811053,5.0
+11,WNBA,CON,CON,EA,Connecticut Sun ,Mohegan Sun Arena,12.630861175605975,6.0
+11,WNBA,IND,IND,EA,Indiana Fever ,Conseco Fieldhouse,15.486868939707689,1.0
+11,WNBA,LAS,LAS,WE,Los Angeles Sparks ,Staples Center,15.241539342408162,3.0
+11,WNBA,MIN,MIN,WE,Minnesota Lynx ,Target Center,16.813251184141002,5.0
+11,WNBA,NYL,NYL,EA,New York Liberty ,Prudential Center,15.104288674198603,7.0
+11,WNBA,PHO,PHO,WE,Phoenix Mercury ,US Airways Center,15.229850321173785,1.0
+11,WNBA,SAS,SAS,WE,San Antonio Silver Stars ,AT&T Center,18.00294592226224,4.0
+11,WNBA,SEA,SEA,WE,Seattle Storm ,KeyArena at Seattle Center,16.6567961981704,2.0
+11,WNBA,TUL,DET,WE,Tulsa Shock ,BOK Center,8.554001821239112,0.0
+11,WNBA,WAS,WAS,EA,Washington Mystics ,Verizon Center,13.829822127831603,4.0
