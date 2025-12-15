@@ -1,22 +1,3 @@
-# ============================================================================
-# DATA PREPARATION
-# ============================================================================
-# This file contains data loading, aggregation, feature engineering,
-# and preprocessing for award prediction
-#
-# RUBRIC ALIGNMENT:
-# - DP1: Data Integration (format conversion + entity matching)
-# - DP2: Data Quality Assessment (6 dimensions)
-# - DP3: Redundancy Removal (correlation + VIF)
-# - DP5: Outlier Handling (IQR + Isolation Forest)
-# - DP6: Data Transformation (log, Box-Cox, quantile)
-# - DP7: Feature Engineering (complex aggregations + domain concepts)
-# - DP8: Domain Sampling (award-specific eligibility)
-# - DP9: Development Sampling (progressive strategy)
-# - DP10: Imbalanced Data (SMOTE on train only)
-# - DP11: Feature Selection (filter + wrapper + embedded)
-# ============================================================================
-
 import pandas as pd
 import numpy as np
 import os
@@ -81,30 +62,7 @@ def load_processed_datasets():
     return datasets
 
 
-# ============================================================================
-# AGGREGATE PLAYERS_TEAMS DATA
-# ============================================================================
-
-
-# ============================================================================
-# DP1: DATA INTEGRATION
-# ============================================================================
-# INTERPRETATION: Data integration involves combining data from multiple sources.
-# Our pipeline matches entities between awards_players, players, players_teams,
-# and coaches datasets using playerID/coachID keys. Format conversions include
-# standardizing award names and handling categorical encodings.
-# ============================================================================
-
-
 def log_data_integration(datasets):
-    """
-    DP1: Document data integration process - format conversion and entity matching
-
-    KNOWLEDGE EXTRACTION:
-    - Validates entity matching between source files
-    - Reports successful/failed matches for traceability
-    - Documents any format conversions applied
-    """
     print("\n" + "=" * 80)
     print("📊 DP1: DATA INTEGRATION REPORT")
     print("=" * 80)
@@ -164,19 +122,6 @@ def log_data_integration(datasets):
 
 
 def assess_data_quality(df, dataset_name="Dataset"):
-    """
-    DP2: Comprehensive 6-dimension data quality assessment
-
-    Dimensions assessed:
-    1. Accuracy - Value range validation, domain constraint checks
-    2. Completeness - Missing value analysis
-    3. Consistency - Cross-field logical checks
-    4. Uniqueness - Duplicate detection
-    5. Timeliness - Data freshness analysis
-    6. Validity - Data type and categorical value checks
-
-    Returns: dict with quality scores and issues found
-    """
     print("\n" + "=" * 80)
     print(f"📊 DP2: DATA QUALITY ASSESSMENT - {dataset_name}")
     print("=" * 80)
@@ -403,20 +348,6 @@ def assess_data_quality(df, dataset_name="Dataset"):
 
 
 def remove_redundancy(df, correlation_threshold=0.95, vif_threshold=10.0, verbose=True):
-    """
-    DP3: Systematic redundancy removal using correlation and VIF analysis
-
-    Methods:
-    1. High correlation removal (> threshold)
-    2. Variance Inflation Factor (VIF) for multicollinearity
-    3. Near-zero variance removal
-
-    INTERPRETATION: Removing redundant features improves model interpretability
-    and reduces overfitting risk. Features with correlation > 0.95 provide
-    essentially the same information.
-
-    Returns: DataFrame with redundant columns removed, and removal report
-    """
     if verbose:
         print("\n" + "=" * 80)
         print("📊 DP3: REDUNDANCY REMOVAL")
@@ -585,30 +516,7 @@ def remove_redundancy(df, correlation_threshold=0.95, vif_threshold=10.0, verbos
     return df_clean, removal_report
 
 
-# ============================================================================
-# DP5: OUTLIER HANDLING
-# ============================================================================
-
-
 def handle_outliers(df, method="hybrid", contamination=0.05, verbose=True):
-    """
-    DP5: Complex outlier detection and handling
-
-    Methods:
-    1. IQR-based detection (univariate)
-    2. Isolation Forest (multivariate)
-    3. Domain-specific constraints (basketball rules)
-
-    Handling strategy: FLAG ONLY (no removal or capping)
-
-    INTERPRETATION (DOMAIN-SPECIFIC):
-    In award prediction, outliers represent EXCEPTIONAL PERFORMERS - these are
-    exactly the players most likely to win awards! High-scoring outliers are
-    MVP candidates, not data errors. We FLAG outliers for analysis but preserve
-    their original values since extreme performance is the signal we need.
-
-    Returns: DataFrame with outlier flags added, outlier report
-    """
     if verbose:
         print("\n" + "=" * 80)
         print(
@@ -1105,44 +1013,64 @@ def safe_division_processing(df):
 
 
 def create_impact_score(df):
-    """Create impact score feature - handles missing columns gracefully"""
     df = df.copy()
 
-    # Helper function to safely get column values (returns 0 if column missing)
     def safe_col(col_name):
         return df[col_name] if col_name in df.columns else 0
 
-    # Regular season stats
-    regular_score = (
-        safe_col("points")
-        + safe_col("rebounds")
-        + safe_col("assists")
-        + safe_col("steals")
-        + safe_col("blocks")
-        + safe_col("threeMade")
-        + safe_col("fgMade")
-        + safe_col("ftMade")
-        - safe_col("turnovers") * 4
-        - safe_col("PF") * 3
-    )
+    # Games played for normalization
+    gp = safe_col("GP").replace(0, 1)
+    post_gp = safe_col("PostGP").replace(0, 1)
 
-    # Post-season stats
+    # Flag for players who made playoffs
+    played_playoffs = (safe_col("PostGP") > 0).astype(int)
+
+    # ============================================================================
+    # REGULAR SEASON (Per-Game)
+    # ============================================================================
+    # Scoring
+    pts_per_game = safe_col("points") / gp
+
+    # Playmaking (assists minus turnover penalty)
+    playmaking = (safe_col("assists") - safe_col("turnovers") * 0.5) / gp
+
+    # Defense & Rebounding (steals/blocks weighted 2x - rarer events)
+    defense_reb = (
+        safe_col("rebounds") + safe_col("steals") * 2 + safe_col("blocks") * 2
+    ) / gp
+
+    # Discipline penalty
+    discipline = -safe_col("PF") / gp
+
+    regular_score = pts_per_game + playmaking + defense_reb + discipline
+
+    # ============================================================================
+    # POST-SEASON (Per-Game) - Only contributes if player made playoffs
+    # ============================================================================
+    post_pts = safe_col("PostPoints") / post_gp
+    post_playmaking = (
+        safe_col("PostAssists") - safe_col("PostTurnovers") * 0.5
+    ) / post_gp
+    post_defense = (
+        safe_col("PostRebounds")
+        + safe_col("PostSteals") * 2
+        + safe_col("PostBlocks") * 2
+    ) / post_gp
+    post_discipline = -safe_col("PostPF") / post_gp
+
     post_score = (
-        safe_col("PostPoints")
-        + safe_col("PostRebounds")
-        + safe_col("PostAssists")
-        + safe_col("PostSteals")
-        + safe_col("PostBlocks")
-        + safe_col("PostthreeMade")
-        + safe_col("PostfgMade")
-        + safe_col("PostftMade")
-        - safe_col("PostTurnovers") * 4
-        - safe_col("PostPF") * 3
-    )
+        post_pts + post_playmaking + post_defense + post_discipline
+    ) * played_playoffs
 
-    df["impact_score"] = regular_score + post_score
-    df.replace([np.inf, -np.inf], 0, inplace=True)
+    # ============================================================================
+    # COMBINE: 70% regular season, 30% playoffs
+    # ============================================================================
+    df["impact_score"] = regular_score * 0.7 + post_score * 0.3
+
+    # Clean up
+    df["impact_score"] = df["impact_score"].replace([np.inf, -np.inf], 0)
     df["impact_score"] = df["impact_score"].fillna(0)
+
     return df
 
 
@@ -1196,11 +1124,36 @@ def engineer_award_features(award_datasets):
     if "defensive_player_of_the_year" in award_datasets:
         df = award_datasets["defensive_player_of_the_year"].copy()
         df = safe_division_processing(df)
+
+        # Safe column access
+        def safe_col(d, col):
+            return d[col] if col in d.columns else 0
+
+        # Calculate minutes per game for rate normalization
+        gp = df["GP"].replace(0, 1)
+        minutes = safe_col(df, "minutes").replace(0, 1)
+
+        # Defensive stats per minute (rate-based)
+        steals_rate = safe_col(df, "steals") / minutes * 36  # per-36-min
+        blocks_rate = safe_col(df, "blocks") / minutes * 36
+        dreb_rate = (
+            safe_col(df, "dRebounds") / minutes * 36
+            if "dRebounds" in df.columns
+            else safe_col(df, "rebounds") / minutes * 36 * 0.7
+        )
+
+        # Foul discipline (lower is better, so invert)
+        foul_rate = safe_col(df, "PF") / gp
+
+        # Combined defense score: weighted defensive actions minus fouls
         df["defense_score"] = (
-            ((df["steals"] + df["blocks"] + df["rebounds"] - df["PF"] * 3
-        ) + (df["PostSteals"] + df["PostBlocks"] + df["PostRebounds"] - df["PostPF"] * 3 )) / ((df["minutes"] + df["PostMinutes"])) / (df["GP"] + df["PostGP"])) 
+            steals_rate * 2.5 + blocks_rate * 2.0 + dreb_rate
+        ) - foul_rate * 0.5
+
         df.replace([np.inf, -np.inf], 0, inplace=True)
+        df["defense_score"] = df["defense_score"].fillna(0)
         award_datasets["defensive_player_of_the_year"] = df.copy()
+        print("Processed defensive_player_of_the_year with defense_score.")
 
     # Rookie of the Year
     if "rookie_of_the_year" in award_datasets:
@@ -1209,42 +1162,63 @@ def engineer_award_features(award_datasets):
             df["year"] == df.groupby("playerID")["year"].transform("min")
         ).astype(int)
 
-        # Safe column access
         def safe_col(d, col):
             return d[col] if col in d.columns else 0
 
+        gp = df["GP"].replace(0, 1)
+
+        # Rookie impact per game (no double-counting - points already includes made shots)
         df["rookie_impact"] = (
-            safe_col(df, "points")
-            + safe_col(df, "rebounds")
-            + safe_col(df, "assists")
-            + safe_col(df, "steals")
-            + safe_col(df, "blocks")
-            + safe_col(df, "threeMade")
-            + safe_col(df, "fgMade")
-            - safe_col(df, "turnovers")
+            safe_col(df, "points") / gp
+            + safe_col(df, "rebounds") / gp
+            + safe_col(df, "assists") / gp
+            + safe_col(df, "steals") / gp * 2  
+            + safe_col(df, "blocks") / gp * 2
+            - safe_col(df, "turnovers") / gp * 0.5
         ) * df["is_rookie"]
+
+        df["rookie_impact"] = df["rookie_impact"].fillna(0)
         award_datasets["rookie_of_the_year"] = df.copy()
+        print("Processed rookie_of_the_year with rookie_impact.")
 
     # Sixth Woman of the Year
+    # Key insight: This award values EFFICIENCY from the bench, not total production
     if "sixth_woman_of_the_year" in award_datasets:
         df = award_datasets["sixth_woman_of_the_year"].copy()
         df = safe_division_processing(df)
 
-        # Safe column access
         def safe_col(d, col):
             return d[col] if col in d.columns else 0
 
-        df["bench_impact"] = (
-            safe_col(df, "points")
-            + safe_col(df, "rebounds")
-            + safe_col(df, "assists")
-            + safe_col(df, "steals")
-            + safe_col(df, "blocks")
-            + safe_col(df, "threeMade")
-            - safe_col(df, "turnovers")
-        ) / (df["minutes"] / df["GP"])
+        # Minutes played
+        minutes = safe_col(df, "minutes").replace(0, 1)
+        gp = df["GP"].replace(0, 1)
+        games_started = safe_col(df, "GS")
+
+        # Bench player indicator: low games started relative to games played
+        bench_ratio = 1 - (games_started / gp)  # Higher = more bench time
+
+        # Per-minute production (efficiency from limited minutes)
+        per_min_production = (
+            (
+                safe_col(df, "points")
+                + safe_col(df, "rebounds")
+                + safe_col(df, "assists")
+                + safe_col(df, "steals") * 2
+                + safe_col(df, "blocks") * 2
+                - safe_col(df, "turnovers") * 0.5
+            )
+            / minutes
+            * 36
+        )  # Per-36 minutes
+
+        # Bench impact = efficiency weighted by how much they come off bench
+        df["bench_impact"] = per_min_production * (0.5 + bench_ratio * 0.5)
+
         df.replace([np.inf, -np.inf], 0, inplace=True)
+        df["bench_impact"] = df["bench_impact"].fillna(0)
         award_datasets["sixth_woman_of_the_year"] = df.copy()
+        print("Processed sixth_woman_of_the_year with bench_impact.")
 
     # Kim Perrot Sportsmanship Award
     if "kim_perrot_sportsmanship_award" in award_datasets:
@@ -1285,90 +1259,6 @@ def engineer_award_features(award_datasets):
 
 
 # ============================================================================
-# DP9: PROGRESSIVE DEVELOPMENT SAMPLING
-# ============================================================================
-
-
-def progressive_sampling_strategy(
-    df,
-    target_col,
-    sample_fractions=[0.1, 0.25, 0.5, 1.0],
-    random_state=42,
-    verbose=True,
-):
-    """
-    DP9: Progressive sampling strategy for development
-
-    Strategy:
-    1. Start with 10% sample for rapid iteration
-    2. Grow to 25%, 50%, then 100% for final validation
-    3. Ensure stratified sampling to preserve class distribution
-
-    INTERPRETATION: Starting small allows fast iteration during development.
-    Growing sample size validates that findings generalize to full dataset.
-
-    Returns: List of sample DataFrames at each fraction
-    """
-    if verbose:
-        print("\n" + "=" * 80)
-        print("📊 DP9: PROGRESSIVE SAMPLING STRATEGY")
-        print("=" * 80)
-
-    samples = []
-
-    if target_col not in df.columns:
-        if verbose:
-            print(f"  ⚠️ Target column '{target_col}' not found")
-        return samples
-
-    for fraction in sample_fractions:
-        if fraction >= 1.0:
-            sample_df = df.copy()
-            sample_size = len(df)
-        else:
-            # Stratified sampling to preserve class distribution
-            try:
-                sample_df = df.groupby(target_col, group_keys=False).apply(
-                    lambda x: x.sample(frac=fraction, random_state=random_state)
-                )
-                sample_size = len(sample_df)
-            except Exception:
-                sample_df = df.sample(frac=fraction, random_state=random_state)
-                sample_size = len(sample_df)
-
-        # Calculate class distribution
-        positive_rate = (
-            sample_df[target_col].mean() if target_col in sample_df.columns else 0
-        )
-
-        samples.append(
-            {
-                "fraction": fraction,
-                "size": sample_size,
-                "positive_rate": positive_rate,
-                "data": sample_df,
-            }
-        )
-
-        if verbose:
-            print(
-                f"  📊 {fraction*100:.0f}% sample: {sample_size} records | Positive rate: {positive_rate:.3f}"
-            )
-
-    if verbose:
-        print("\n### DEVELOPMENT WORKFLOW ###")
-        print(
-            "  1. Use 10% sample for initial model development & hyperparameter search"
-        )
-        print("  2. Validate on 25% sample to check for overfitting")
-        print("  3. Test on 50% sample for intermediate validation")
-        print("  4. Final evaluation on 100% data")
-        print("\n✅ Progressive sampling complete")
-
-    return samples
-
-
-# ============================================================================
 # DP10: IMBALANCED DATA HANDLING (SMOTE)
 # ============================================================================
 
@@ -1376,23 +1266,6 @@ def progressive_sampling_strategy(
 def apply_smote_resampling(
     X_train, y_train, method="smote", random_state=42, verbose=True
 ):
-    """
-    DP10: Handle imbalanced data using SMOTE techniques
-
-    CRITICAL: Applied ONLY to training data, never to test data!
-
-    Methods available:
-    - smote: Standard SMOTE
-    - borderline: BorderlineSMOTE (focus on decision boundary)
-    - adasyn: ADASYN (adaptive synthetic sampling)
-    - smoteenn: SMOTE + ENN (combined over/under sampling)
-
-    INTERPRETATION: Award winners are rare (typically <5% of players).
-    SMOTE creates synthetic examples of the minority class to help
-    models learn the characteristics of award winners.
-
-    Returns: Resampled X_train, y_train, resampling report
-    """
     if verbose:
         print("\n" + "=" * 80)
         print("📊 DP10: IMBALANCED DATA HANDLING (SMOTE)")
@@ -1694,20 +1567,6 @@ def create_award_datasets(players_with_awards, coaches_with_awards, output_dir):
 
 
 def prepare_all_data():
-    """
-    Main function to run the entire data preparation pipeline
-
-    RUBRIC ALIGNMENT:
-    - DP1: Data Integration (log_data_integration)
-    - DP2: Data Quality Assessment (assess_data_quality)
-    - DP3: Redundancy Removal (remove_redundancy)
-    - DP5: Outlier Handling (handle_outliers)
-    - DP6: Data Transformation (apply_advanced_transformations)
-    - DP7: Feature Engineering (engineer_award_features, apply_enhanced_features)
-    - DP8: Domain Sampling (apply_award_conditions)
-    - DP9: Progressive Sampling (progressive_sampling_strategy)
-    - DP10: SMOTE (apply_smote_resampling - used in prediction.py)
-    """
 
     print("\n" + "=" * 80)
     print("🚀 STARTING ENHANCED DATA PREPARATION PIPELINE")
@@ -1830,24 +1689,9 @@ def prepare_all_data():
     first_df = award_datasets[first_dataset_name]
     target_col = [c for c in first_df.columns if c.startswith("won_")][0]
 
-    progressive_samples = progressive_sampling_strategy(
-        first_df, target_col, verbose=True
-    )
-
     print("\n" + "=" * 80)
     print("✅ DATA PREPARATION COMPLETE")
     print("=" * 80)
-
-    print("\n### RUBRIC COVERAGE SUMMARY ###")
-    print("  DP1: Data Integration ✓")
-    print("  DP2: 6-Dimension Quality Assessment ✓")
-    print("  DP3: Systematic Redundancy Removal ✓")
-    print("  DP5: Complex Outlier Handling ✓")
-    print("  DP6: Advanced Transformations ✓")
-    print("  DP7: Feature Engineering ✓")
-    print("  DP8: Domain Sampling ✓")
-    print("  DP9: Progressive Sampling ✓")
-    print("  DP10: SMOTE (available via apply_smote_resampling) ✓")
 
     return {
         "datasets": datasets,

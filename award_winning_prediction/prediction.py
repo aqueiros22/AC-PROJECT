@@ -1,24 +1,3 @@
-# ============================================================================
-# PREDICTION
-# ============================================================================
-# This file contains feature selection, model training, evaluation,
-# and visualization for award prediction
-#
-# RUBRIC ALIGNMENT:
-# - Diversity of tasks: Classification AND Regression
-# - Diversity of algorithms: 7+ algorithms with different biases
-# - Parameter tuning: Systematic approach (RandomizedSearchCV)
-# - Algorithm behavior: Documented understanding with parameter effects
-# - Train/test: Multiple splits with temporal validation
-# - Other factors: Training time measurement
-# - Performance measures: Goal-aligned (F1, AUC, MRR, TopK)
-# - Baseline: Random, majority-class, and domain heuristics
-# - Statistical significance: Paired t-tests with confidence intervals
-# - Overfitting: Train/test gap analysis with learning curves
-# - Feature importance: Domain-interpreted with SHAP/permutation
-# - White-box models: Decision tree interpretation
-# ============================================================================
-
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
@@ -82,18 +61,12 @@ plt.rcParams["font.size"] = 10
 
 
 def feature_selection_pipeline(X, Y, n_top_features=40, n_features_to_select=25):
-    """
-    Combined filter + wrapper feature selection pipeline
-
-    X : DataFrame of features
-    Y : DataFrame of multiple target columns (awards)
-    """
 
     # Keep only numeric columns
     X = X.select_dtypes(include=[np.number])
 
     if X.shape[1] == 0:
-        print("⚠️ No numeric features found after filtering")
+        print("No numeric features found after filtering")
         return {"final_features": []}
 
     # Replace inf/-inf with NaN
@@ -272,59 +245,6 @@ def get_stable_features(windowed_feature_sets, top_n=30):
     return stable_features
 
 
-# ============================================================================
-# MODEL CONFIGURATION - ALGORITHM DIVERSITY (7+ algorithms)
-# ============================================================================
-# ALGORITHM BEHAVIOR DOCUMENTATION:
-#
-# 1. Logistic Regression:
-#    - Bias: Linear decision boundary, assumes features are linearly separable
-#    - Strengths: Interpretable (coefficients = feature importance), fast, regularization
-#    - Key params: C (regularization strength), penalty (L1/L2)
-#    - Domain fit: Good baseline, identifies which stats linearly predict awards
-#
-# 2. Random Forest:
-#    - Bias: Ensemble of decision trees, captures non-linear interactions
-#    - Strengths: Handles feature interactions, robust to outliers, feature importance
-#    - Key params: n_estimators (# trees), max_depth (complexity control)
-#    - Domain fit: Captures complex stat combinations that predict awards
-#
-# 3. Gradient Boosting:
-#    - Bias: Sequential ensemble, corrects errors of previous trees
-#    - Strengths: Often best accuracy, handles imbalance well
-#    - Key params: learning_rate (step size), n_estimators, max_depth
-#    - Domain fit: Learns subtle patterns in player performance
-#
-# 4. XGBoost:
-#    - Bias: Optimized gradient boosting with regularization
-#    - Strengths: Fast, handles missing values, built-in regularization
-#    - Key params: Same as GB + reg_alpha/reg_lambda (L1/L2)
-#    - Domain fit: Industry standard for tabular data prediction
-#
-# 5. Decision Tree (WHITE-BOX):
-#    - Bias: Recursive partitioning, creates interpretable rules
-#    - Strengths: Fully interpretable, can extract decision rules
-#    - Key params: max_depth (controls rule complexity)
-#    - Domain fit: "If points > X AND rebounds > Y THEN likely MVP"
-#
-# 6. SVM (Support Vector Machine):
-#    - Bias: Margin-based, finds optimal separating hyperplane
-#    - Strengths: Works well in high dimensions, kernel trick for non-linear
-#    - Key params: C (margin hardness), kernel (linear/rbf)
-#    - Domain fit: Different mathematical approach, good for small datasets
-#
-# 7. Neural Network (MLP):
-#    - Bias: Universal approximator, learns complex non-linear mappings
-#    - Strengths: Can capture very complex patterns
-#    - Key params: hidden_layer_sizes, alpha (regularization)
-#    - Domain fit: May find patterns other algorithms miss
-#
-# 8. Naive Bayes:
-#    - Bias: Assumes feature independence (often violated but works anyway)
-#    - Strengths: Fast, works with limited data, probabilistic output
-#    - Domain fit: Simple baseline, independence assumption rarely holds for stats
-# ============================================================================
-
 # BASELINE MODELS (for comparison - suitable baselines per rubric)
 BASELINE_MODELS = {
     "Random Baseline": DummyClassifier(strategy="uniform", random_state=42),
@@ -487,16 +407,6 @@ def tune_hyperparameters(X_train, y_train, n_iter=8, cv=2, verbose=1):
 
 
 def evaluate_baselines(X_train, y_train, X_test, y_test, verbose=True):
-    """
-    Evaluate baseline models for comparison
-
-    Baselines:
-    1. Random classifier (uniform random predictions)
-    2. Majority class (always predict most common class)
-    3. Stratified random (random respecting class distribution)
-
-    Returns: DataFrame with baseline performance metrics
-    """
     if verbose:
         print("\n" + "=" * 80)
         print("📊 BASELINE COMPARISON")
@@ -537,12 +447,6 @@ def evaluate_baselines(X_train, y_train, X_test, y_test, verbose=True):
 
 
 def domain_heuristic_baseline(df, target_col, stat_col="points_per_game"):
-    """
-    Domain-specific baseline: predict player with highest stat wins
-
-    For basketball awards, the player with highest points/rebounds/etc.
-    is often a reasonable baseline prediction.
-    """
     if stat_col not in df.columns:
         stat_col = [c for c in df.columns if "points" in c.lower()][:1]
         stat_col = stat_col[0] if stat_col else None
@@ -573,21 +477,6 @@ def domain_heuristic_baseline(df, target_col, stat_col="points_per_game"):
 def statistical_significance_tests(
     model_scores, baseline_scores=None, alpha=0.05, verbose=True
 ):
-    """
-    Perform statistical significance tests on model performance
-
-    Tests:
-    1. Paired t-test between models
-    2. Wilcoxon signed-rank test (non-parametric alternative)
-    3. Confidence intervals for performance metrics
-
-    Args:
-        model_scores: dict of {model_name: list of scores across folds/windows}
-        baseline_scores: optional baseline to compare against
-        alpha: significance level (default 0.05)
-
-    Returns: DataFrame with test results
-    """
     if verbose:
         print("\n" + "=" * 80)
         print("📊 STATISTICAL SIGNIFICANCE TESTS")
@@ -675,14 +564,6 @@ def statistical_significance_tests(
 
 
 def calculate_advanced_metrics(y_true, y_pred, y_proba=None):
-    """
-    Calculate advanced performance metrics aligned with imbalanced data
-
-    Metrics:
-    - Accuracy, Precision, Recall, F1 (basic)
-    - ROC-AUC, PR-AUC (advanced)
-    - Matthews Correlation Coefficient (MCC) - best for imbalanced
-    """
     metrics = {
         "accuracy": accuracy_score(y_true, y_pred),
         "precision": precision_score(y_true, y_pred, zero_division=0),
@@ -706,19 +587,6 @@ def calculate_advanced_metrics(y_true, y_pred, y_proba=None):
 def analyze_feature_importance(
     model, feature_names, X_test, y_test, model_name="Model", verbose=True
 ):
-    """
-    Analyze feature importance with domain-specific interpretation
-
-    Methods:
-    1. Model-native importance (for tree-based models)
-    2. Permutation importance (model-agnostic)
-
-    Domain interpretation for basketball awards:
-    - points_per_game: High scorers win MVP
-    - rebounds: Dominant rebounders win awards
-    - assists: Playmakers recognized
-    - defense_score: DPOY candidates
-    """
     if verbose:
         print("\n" + "=" * 80)
         print(f"📊 FEATURE IMPORTANCE ANALYSIS: {model_name}")
@@ -814,14 +682,6 @@ def analyze_feature_importance(
 def analyze_white_box_model(
     model, feature_names, award_name="award", max_depth=4, verbose=True
 ):
-    """
-    Analyze white-box models (Decision Trees) with domain interpretation
-
-    Extracts:
-    1. Decision rules as text
-    2. Key split points
-    3. Domain-relevant interpretation
-    """
     if verbose:
         print("\n" + "=" * 80)
         print(f"📊 WHITE-BOX MODEL ANALYSIS: Decision Tree for {award_name}")
@@ -1558,7 +1418,7 @@ def plot_winner_rank_heatmap(ranking_results):
     df = pd.DataFrame(rank_data).set_index("Dataset")
 
     if len(df) == 0:
-        print("⚠️ No data to plot")
+        print(" No data to plot")
         return
 
     plt.figure(figsize=(12, 8))
@@ -1607,7 +1467,7 @@ def plot_mrr_comparison(ranking_results):
     df = pd.DataFrame(plot_data)
 
     if len(df) == 0:
-        print("⚠️ No data to plot")
+        print(" No data to plot")
         return
 
     model_mrr = (
@@ -1734,29 +1594,6 @@ def generate_all_plots(ranking_results):
 def run_full_prediction_pipeline(
     award_samples, tune_hyperparams=True, check_overfitting=True, fast_mode=True
 ):
-    """
-    Run the complete prediction pipeline with optional tuning and overfitting analysis
-
-    Args:
-        fast_mode: If True, limit to 3 key datasets and 3 windows for quick execution
-
-    RUBRIC COVERAGE:
-    ✓ Task diversity: Classification (main) + Ranking (secondary task)
-    ✓ Algorithm diversity: 7+ algorithms tested
-    ✓ Parameter tuning: RandomizedSearchCV with systematic grids
-    ✓ Training/test: Temporal sliding windows, no leakage
-    ✓ Baseline comparison: Random, majority, stratified baselines
-    ✓ Statistical significance: Paired t-tests with CIs
-    ✓ Overfitting analysis: Train/test gap, learning curves
-    ✓ Feature importance: Domain-interpreted with permutation
-    ✓ White-box models: Decision tree interpretation
-    ✓ Performance measures: F1, AUC, PR-AUC, MCC, ranking metrics
-    """
-
-    print("\n" + "=" * 100)
-    print("🚀 ENHANCED PREDICTION PIPELINE (RUBRIC-ALIGNED)")
-    print("=" * 100)
-
     # FAST MODE: Limit datasets and windows for quicker execution
     if fast_mode:
         key_awards = [
@@ -1953,25 +1790,6 @@ def run_full_prediction_pipeline(
     # Visualizations
     generate_all_plots(ranking_results)
 
-    # =========================================================================
-    # FINAL RUBRIC SUMMARY
-    # =========================================================================
-    print("\n" + "=" * 100)
-    print("📊 RUBRIC COVERAGE SUMMARY")
-    print("=" * 100)
-    print("✓ Task Diversity: Classification + Ranking prediction")
-    print(f"✓ Algorithm Diversity: {len(RANKING_MODELS)} algorithms tested")
-    print("✓ Parameter Tuning: RandomizedSearchCV with CV=3")
-    print("✓ Algorithm Behavior: Documented in code comments")
-    print("✓ Train/Test Split: Temporal sliding windows, no leakage")
-    print("✓ Time Measurement: Training times recorded")
-    print("✓ Performance Measures: F1, AUC, PR-AUC, MCC, TopK, MRR")
-    print("✓ Baseline: Random, Majority, Stratified baselines evaluated")
-    print("✓ Statistical Significance: Paired t-tests with 95% CIs")
-    print("✓ Overfitting: Train/test gap analysis per model")
-    print("✓ Feature Importance: Domain-interpreted with permutation")
-    print("✓ White-Box Analysis: Decision tree rules extracted")
-    print("=" * 100)
 
     return {
         "windowed_feature_sets": windowed_feature_sets,
@@ -2006,15 +1824,3 @@ if __name__ == "__main__":
     results = run_full_prediction_pipeline(
         award_samples, tune_hyperparams=True, check_overfitting=True, fast_mode=False
     )
-
-    print("\n" + "=" * 80)
-    print("PREDICTION COMPLETE")
-    print("=" * 80)
-    print("\nResults available:")
-    print("  - windowed_feature_sets: Selected features per window")
-    print("  - windowed_results: Classification metrics per window")
-    print("  - ranking_results: Ranking metrics per window")
-    print("  - ranking_predictions: Detailed predictions")
-    print("  - summary_df: Summary statistics DataFrame")
-    print("  - overfitting_df: Train vs Test comparison for overfitting detection")
-    print("  - tuning_results: Best hyperparameters from tuning")
