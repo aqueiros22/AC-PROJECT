@@ -1,66 +1,109 @@
 #!/usr/bin/env python
 # coding: utf-8
 
-# %% [markdown]
-# # Award Winning Prediction Analysis
+# # WNBA Award Winning Prediction Analysis
+#
+# ## Project Overview
+#
+# This project implements a complete data science pipeline following the CRISP-DM methodology
+# to predict WNBA award winners. The notebook covers four main phases: Business Understanding
+# where we define the problem and stakeholders, Data Understanding where we explore and visualize
+# our datasets, Data Preparation where we clean and engineer features, and Predictive Modeling
+# where we build and evaluate machine learning models. Each section explains what we are doing,
+# why it matters, and what insights we extract.
 
 # %% [markdown]
-# # Business Understanding (BU) 
+# # 1. Business Understanding (BU)
+#
+# The first phase of CRISP-DM focuses on understanding the project objectives from a business perspective.
+# We begin by identifying **who will use** our predictions and **what value** they will derive from them.
 
 # %% [markdown]
-# ## Analysis of requirements with the end user 
+# ## 1.1 Stakeholder Analysis and Requirements
 #
-# In modern sports, data analytics plays an increasingly important role in understanding player performance and predicting outcomes. Clubs, analysts, and media outlets rely on data-driven insights to evaluate players objectively.
+# Before building any model, we must understand who will use our predictions and what problems
+# they need solved. This ensures our technical work delivers real-world value.
 #
-# This project aims to develop a **predictive system** capable of estimating the likelihood of a player winning a specific award (e.g., *Player of the Year*, *Defensive Player of the Year*, *Rookie of the Season*) based on historical and current performance data.
+# In modern sports, data analytics plays an increasingly important role in understanding player
+# performance and predicting outcomes. Clubs, analysts, and media outlets rely on data-driven
+# insights to evaluate players objectively.
 #
-# Such a system supports **decision-making**, **media coverage**, and **fan engagement** by providing transparent, data-backed predictions.
-# To ensure the system meets the expectations, below are the requirements it should meet depending on the users that we expect to use it:
+# Our goal is to develop a predictive system capable of estimating the likelihood of a player
+# winning a specific WNBA award (such as MVP, Defensive Player of the Year, or Rookie of the Year)
+# based on historical and current performance data. This system supports decision-making, media
+# coverage, and fan engagement by providing transparent, data-backed predictions.
+#
+# ### Stakeholder Requirements Matrix
+#
+# We identified four key stakeholder groups and their specific requirements:
+#
+# ### Stakeholder Requirements Matrix
+#
+# We identified four key stakeholder groups and their specific requirements:
 #
 # | **User Type** | **System Requirements / Objectives** |
 # |----------------|--------------------------------------|
-# | **Sports Analysts / Journalists** | The system must generate accurate and explainable award winner predictions **so that analysts can enhance their articles and forecasts with credible, data-driven insights.** |
-# | **Fans / Fantasy Players** | The system must present clear and interactive award predictions **so that fans can follow potential winners and engage more deeply with the award race.** |
-# | **Sports Organizations / Scouts** | The system must identify and highlight players most likely to win awards **so that scouts can recognize top-performing talent and emerging stars.** |
-# | **Partners (e.g., Betting or Media Platforms)** | The system must provide reliable, real-time award predictions and API access **so that partners can integrate trustworthy insights into their platforms and services.** |
+# | **Sports Analysts / Journalists** | Generate accurate and explainable predictions **to enhance articles and forecasts with credible, data-driven insights.** |
+# | **Fans / Fantasy Players** | Present clear and accessible predictions **to follow potential winners and engage more deeply with the award race.** |
+# | **Sports Organizations / Scouts** | Identify players most likely to win awards **to recognize top-performing talent and emerging stars.** |
+# | **Partners (e.g., Betting or Media Platforms)** | Provide reliable predictions with API access **to integrate trustworthy insights into their platforms.** |
 
 # %% [markdown]
-# ## Definition of business goals 
+# ## 1.2 Definition of Business Goals
 #
-# Based on the requirements gathered from end users and stakeholders, several key business objectives have been identified to guide the direction of the award prediction system. These objectives define what the system should achieve from both a strategic and operational perspective, ensuring that the final solution not only delivers accurate award predictions but also provides tangible business value to its stakeholders.
+# In this step we translate stakeholder needs into concrete, measurable business objectives.
+# Clear business goals provide the success criteria for our project. Without defined goals,
+# we cannot measure whether our model is good enough for deployment.
 #
-# The table below summarizes the main business objectives and their respective purposes:
+# The table below summarizes the main business objectives:
 #
 # | **Business Objective** | **Description** |
 # |--------------------------|-----------------|
 # | **Monetization** | Generate revenue by offering award prediction insights as a premium product. This can include paid subscriptions, API licensing, and partnerships with media, fantasy sports, or betting platforms. |
-# | **Prediction Accuracy / Product Credibility** | Validate the model as a highly reliable and explainable predictive system. Aim for an award prediction accuracy of **75% or higher** to ensure trust, media adoption, and long-term credibility. |
+# | **Prediction Accuracy / Product Credibility** | Validate the model as a highly reliable and explainable predictive system. Aim for an award prediction accuracy of 75% or higher to ensure trust, media adoption, and long-term credibility. |
 # | **User Engagement** | Increase engagement with award-related content by providing accessible and interactive predictions. Encourage users to explore rankings, follow candidates, and share insights across platforms. |
-# | **Competitive Advantage** | Establish the system as an authoritative and innovative source in **sports award forecasting**, positioning it as a leader in data-driven player performance analysis. |
+# | **Competitive Advantage** | Position the system as a leader in sports award forecasting through innovative data-driven analysis. |
 #
-# These objectives ensure that the project delivers value across multiple dimensions — financial sustainability through monetization, technical credibility through accuracy, community growth through engagement, and market differentiation through innovation. Together, they define the strategic foundation for translating business goals into actionable data mining and predictive modeling tasks that align with real-world user needs.
+# These objectives ensure our project delivers value across multiple dimensions: financial
+# sustainability, technical credibility, community engagement, and market differentiation.
 
 # %% [markdown]
-# ## Translation of business goals into data mining goals 
+# ## 1.3 Translation of Business Goals into Data Mining Goals
 #
-# Once the key business objectives were defined, the next step was to translate them into specific, measurable **data mining goals**. This ensures that each strategic aim is directly supported by a concrete technical approach, linking business priorities to data-driven implementation.
+# Here we convert each business objective into a specific, technical data mining goal. This
+# translation ensures that every piece of technical work we do directly supports a business
+# outcome. It answers the question: how will we technically achieve each goal?
 #
-# The following table outlines how each business goal translates into a corresponding data mining goal, describing how the project will achieve measurable results through data analysis and model development:
+# The table below shows how each business objective maps to a concrete data mining approach:
 #
 # | **Business Objective (What to Achieve)** | **Data Mining Goal (How to Achieve It)** |
 # |-------------------------------------------|-------------------------------------------|
-# | **Monetization & Product Credibility — Prediction Accuracy** | Achieve **≥ 75% prediction accuracy** to validate the model as a premium product. Develop a high-precision classification model to correctly predict the single award winner (the "positive" class) from a pool of candidates, targeting an **F1-score** or **Top-1 Accuracy ≥ 0.75**. |
+# | **Monetization & Product Credibility — Prediction Accuracy** | Achieve at least 75% prediction accuracy to validate the model as a premium product. Develop a high-precision classification model to correctly predict the single award winner from a pool of candidates, targeting an F1-score or Top-1 Accuracy of 0.75 or higher. |
 # | **User Engagement & Competitive Advantage — Feature Importance & Interpretability** | Generate exclusive insights and position the organization as a thought leader. Perform feature selection and engineering to identify which player statistics most strongly predict award outcomes and explain model reasoning transparently. |
-# | **Monetization (API / Partnerships) — Model Latency & Scalability** | Ensure the system can handle high user demand and continuous updates for partners requiring real-time data. Implement a **low-latency**, **high-throughput** deployment pipeline (e.g., a real-time API) capable of providing fast predictions and efficient model updates. |
-# | **Compliance & Audience Focus — Bias Detection & Robustness** | Maintain ethical compliance and tailor outputs to different audiences (e.g., bettors vs. media). Conduct **bias detection** and **robustness analysis** to ensure predictions remain fair and consistent, without favoring specific players or teams. |
+# | **Monetization (API / Partnerships) — Model Latency & Scalability** | Ensure the system can handle high user demand and continuous updates for partners requiring real-time data. Implement a low-latency, high-throughput deployment pipeline capable of providing fast predictions and efficient model updates. |
+# | **Compliance & Audience Focus** | Conduct bias detection and robustness analysis to ensure predictions remain fair and consistent across different player groups. |
 #
-# This structured mapping guarantees full alignment between the **business layer** (what the project aims to achieve) and the **technical layer** (how those objectives will be realized). By maintaining this alignment, the project ensures that the predictive model not only performs well technically but also delivers tangible strategic value, ethical integrity, and operational scalability.
+# This mapping guarantees alignment between the business layer (what we want to achieve) and the
+# technical layer (how we will achieve it). Every modeling decision we make should trace back
+# to one of these goals.
 
 # %% [markdown]
-# # Data Understanding (DU) 
+# # 2. Data Understanding (DU)
+#
+# The goal of this phase is to explore and understand our data before making any transformations.
+# In the CRISP-DM methodology, Data Understanding is crucial because it helps us identify data
+# quality issues that need addressing, discover patterns and relationships that inform feature
+# engineering, understand the structure and semantics of each dataset, and form hypotheses about
+# what features might predict award winners. We will explore each dataset systematically, starting
+# with statistical summaries and progressing to visual analysis.
 
 # %% [markdown]
-# ## Imports and Data Loading 
+# ## 2.1 Imports and Data Loading
+#
+# Here we import all required libraries and load our raw datasets. We organized our code into
+# separate modules for reusability: data_understanding.py contains functions for exploring and
+# visualizing data, data_preparation.py contains functions for cleaning and transforming data,
+# and prediction.py contains functions for model training and evaluation.
 
 # %%
 # Import functions from our modular scripts
@@ -130,215 +173,190 @@ datasets = load_datasets()
 print(f"Loaded {len(datasets)} datasets: {list(datasets.keys())}")
 
 # %% [markdown]
-# ## Awards Dataset Analysis 
+# ## 2.2 Awards Dataset Analysis
+#
+# We explore the central dataset containing all historical WNBA award winners. Understanding the
+# awards data structure helps us identify which awards exist and how they are distributed over
+# time, data quality issues such as duplicates, missing values, and naming inconsistencies, and
+# patterns that will influence our modeling strategy.
 
 # %% [markdown]
-# ### Statistical Analysis 
+# ### 2.2.1 Statistical Analysis
 #
-# We first explore the awards dataset to understand its structure, identify data quality issues, and discover any patterns that will inform our modeling approach.
+# We start with descriptive statistics to understand the dataset's basic properties, examining
+# row counts, data types, missing values, and value distributions.
 
 # %%
 # Explore the awards dataset - statistical analysis
 explore_awards(datasets)
 
 # %% [markdown]
-# ### Key Observations From Statistics 
+# ### 2.2.2 Key Findings
 #
-# #### 1. Mixed Award Types (Players and Coaches)
+# Our statistical exploration revealed several important issues that we must address.
 #
-# The `awards_players.csv` file includes a mix of **player** and **coach** awards, such as *"Coach of the Year"*.
-# This presents multiple challenges:
+# First, we found mixed award types where the awards_players.csv file includes both player and
+# coach awards such as Coach of the Year. Since players and coaches have different performance
+# metrics (points vs wins), combining them leads to invalid comparisons. We will separate player
+# awards from coach awards and train distinct models for each.
 #
-# - **Separation:** Coach and team awards should be filtered out and managed in separate datasets.
-# - **Distinct attributes:** Players, coaches, and teams have different performance metrics and contexts; combining them leads to invalid comparisons.
-# - **Modeling implications:** Predictive models should be trained separately for each award type (e.g., player awards vs. coach awards vs. team awards).
+# Second, we found inconsistent award naming where the same award appears with different names,
+# for example Kim Perrot Sportsmanship (shortened) and Kim Perrot Sportsmanship Award (full name).
+# This splits award counts and confuses pattern learning, so we will standardize all naming
+# variants to a single consistent label.
 #
-# #### 2. Inconsistent Award Naming — Kim Perrot Sportsmanship Award
-#
-# The dataset contains inconsistent naming for the same award:
-#
-# - `'Kim Perrot Sportsmanship'` (shortened form)
-# - `'Kim Perrot Sportsmanship Award'` (full form)
-#
-# **Impact if not corrected:**
-# - Award counts and frequencies will be split across two labels.
-# - Analyses will incorrectly treat them as separate awards.
-# - Predictive models may learn misleading patterns.
-#
-# #### Solution
-#
-# Standardize all naming variants to a single, consistent label:
-# **`'Kim Perrot Sportsmanship Award'`**
-#
-# Outside of that we see that there are neither duplicates nor nulls.
-# With this we conclude that we will need to explore the teams, players and coaches data.
-# But first lets visualize a bit more.
+# Third, regarding data quality, we found no duplicate entries and no null or missing values
+# in required fields. The awards data is clean except for the naming issue we identified.
 
 # %% [markdown]
-# ### Data Visualization 
+# ### 2.2.3 Visual Analysis
 #
-# Let's visualize some key patterns in the awards dataset that will help us understand:
-# 1. **Award frequency** - Which awards are given most often?
-# 2. **Temporal trends** - How has award distribution changed over time?
-# 3. **Repeat winners** - Do some players/coaches win multiple times?
-# 4. **Award diversity** - Is there concentration among few winners or broad distribution?
+# Here we create visualizations to understand patterns that statistics alone cannot reveal.
+# Plots help us identify temporal trends showing how award distribution has changed over time,
+# winner concentration showing whether some players dominate multiple awards, and distribution
+# patterns showing if there is equal opportunity across years.
 
 # %%
 # Visualize awards dataset - comprehensive visualizations
 visualize_awards(datasets)
 
 # %% [markdown]
-# ### Key Observations From Visualization 
+# ### 2.2.4 Key Insights From Visualization
 #
-# The comprehensive visualizations reveal several important patterns and data characteristics:
-#
-# #### 1. **Temporal Patterns**
-# - Awards are consistently distributed across years (around 3-4 awards per season)
-# - Some years show spikes in award count, particularly years with special recognitions
-#
-# #### 2. **Winner Concentration**
-# - **Repeat winners** represent a significant portion of award recipients
-# - A small elite group of players dominate multiple awards (e.g., top player has 10 awards)
-# - This indicates strong performance consistency among top athletes
-#
-# #### 3. **Award Type Distribution**
-# - Regular seasonal awards (MVP, DPOY, ROY, etc.) are given annually
-# - Most awards follow a **one-winner-per-year** pattern
-#
-# #### 4. **Special Case: WNBA All-Decade Team**
-# From the heatmap analysis, we identified a **critical modeling challenge**:
-#
-# - The **WNBA All-Decade Team** award was given **only once** (in a specific year)
-# - However, it had **multiple recipients**: 10 team selections + 5 honorable mentions = **15 winners**
-# - Similarly, the **WNBA All Decade Team Honorable Mention** also has multiple winners
-#
-# **Modeling Implications:**
-# - This award type requires **different treatment** than traditional awards
-# - Standard binary classification (winner vs non-winner) assumes one winner per year
-# - For multi-winner awards, we need either:
-#   - **Multi-label classification** (predict top-N players)
-#   - **Ranking/Recommendation approach** (score all candidates, select top-K)
+# Our visual analysis revealed important patterns for modeling. First, awards are distributed
+# consistently across years (3-4 awards per season), suggesting we can use historical patterns
+# to predict future winners. Second, a small group of players dominate multiple awards with the
+# top player having 10 awards, meaning past award winners are more likely to win again. Third,
+# most awards follow a single winner per year pattern, which supports our binary classification
+# approach. Fourth, the All-Decade Team award had 15 winners in one year (a unique case), so we
+# will exclude this award from standard modeling and use ranking-based prediction for multi-winner
+# awards instead.
 
 # %% [markdown]
-# ## Players Analysis 
+# ## 2.3 Players Dataset Analysis
+#
+# We explore biographical and physical attributes of WNBA players. Player characteristics such as
+# height, position, and experience may influence award potential.
 
 # %% [markdown]
-# ### Statistical analysis 
+# ### 2.3.1 Statistical Analysis
 #
-# To predict if the player is a candidate to the award we will focus on its performance on the season, not really mattering the team it played so we should merge its player_teams entries of the same season.
-#
-# Lets now analyse the players and the players_teams datasets.
+# The key question is what attributes we have about each player and which are useful for prediction.
+# Awards are given for seasonal performance, so we need to merge this biographical data with the
+# players_teams dataset that contains actual game statistics.
 
 # %%
 # Explore the players dataset - biographical and physical attributes
 explore_players(datasets)
 
 # %% [markdown]
-# ### Key Observations From Statistics 
+# ### 2.3.2 Data Quality Findings
 #
-# Based on the detailed exploration, the following **key findings and recommendations** were identified:
+# Our exploration identified columns to keep, modify, or remove. We will remove collegeOther
+# (98.77% missing), firstseason (constant value), lastseason (constant value), and deathDate
+# (only 4 entries). We will clean the pos column by imputing the 8.73% missing values with the
+# mode, and replace zero values in height and weight with the median. We will keep bioID as the
+# primary key, pos for player position, and height and weight as physical attributes.
 #
-# #### **Columns to REMOVE** (Not useful for modeling)
-#
-# 1. **`collegeOther`** – 98.77% missing values; almost entirely null.
-# 2. **`firstseason`** – Single constant value (all zeros); provides no information.
-# 3. **`lastseason`** – Single constant value (all zeros); provides no information.
-# 4. **`deathDate`** – Only 4 valid entries; the rest are `'0000-00-00'`, not relevant for active players.
-#
-# #### **Columns with DATA QUALITY ISSUES**
-#
-# 1. **`college`** – 18.70% missing (167/893 records).
-# 2. **`pos` (Position)** – 8.73% missing (78/893 records).
-# 3. **`height`** – Some values are `0`, representing invalid measurements.
-# 4. **`weight`** – Some values are `0`, representing invalid measurements.
-# 5. **`birthDate`** – 9.40% missing (84/893 records).
-#
-# #### **Columns to KEEP**
-#
-# 1. **`bioID`** – Primary key (100% unique); essential for joining with other datasets.
-# 2. **`pos`** – Player position (G/F/C); relevant categorical feature (after cleaning).
-# 3. **`height`** – Key physical attribute (retain after cleaning zero values).
-# 4. **`weight`** – Key physical attribute (retain after cleaning zero values).
-# 5. **`college`** – Potentially relevant for skill-level insights; keep with imputation.
-# 6. **`birthDate`** – Useful for calculating age (after cleaning invalid entries).
-#
-# #### **Key Issues Identified**
-#
-# - **No performance data:** This dataset contains only biographical and physical attributes — no gameplay or performance metrics.
-# - **Integration required:** Must be merged with `players_teams` to incorporate performance-based features.
+# A critical finding is that this dataset has no performance data. It only contains biographical
+# attributes, so we must merge with players_teams to get actual game statistics.
 
 # %% [markdown]
-# ## Players_Teams Dataset Analysis 
+# ## 2.4 Players_Teams Dataset Analysis
+#
+# We explore seasonal performance statistics for every player. This is our primary data source
+# for award prediction features since performance metrics like points, rebounds, and assists are
+# the key predictors.
 
 # %% [markdown]
-# ### Statistical Analysis 
+# ### 2.4.1 Statistical Analysis
 
 # %%
 # Explore players_teams dataset - performance statistics
 explore_players_teams(datasets)
 
 # %% [markdown]
-# ### Key Observations From Statistics 
+# ### 2.4.2 Data Quality Assessment
 #
-# The data is clean, with no missing or duplicate values, and all columns are properly typed. Around 3.9% of player-season entries involve players who played for multiple teams in the same year, which will require aggregation before modeling.
-#
-# Overall, the dataset provides a solid foundation for analyzing player performance and predicting award outcomes, with consistent coverage and high data quality.
+# We found no missing values, no duplicate entries, and all columns properly typed. However,
+# 3.9% of entries are players who played for multiple teams in the same year. We need to
+# aggregate these multi-team players so each player-year has one row with combined statistics.
 
 # %% [markdown]
-# ### Data visualization 
+# ### 2.4.3 Visual Analysis
 
 # %%
 # Comprehensive Players_Teams Visualizations - distributions and relationships
 visualize_players_teams(datasets)
 
 # %% [markdown]
-# ### Outlier Analysis 
+# ### 2.4.4 Outlier Analysis
 #
-# Identifying outliers is crucial for understanding extreme values in our data. For award prediction, extreme performers are often award winners, so we need to handle outliers carefully.
+# Here we identify statistical outliers (extremely high or low values). A critical insight for
+# award prediction is that in most domains, outliers are removed as noise. However, for award
+# prediction, outliers are often the exact players we want to identify since they are elite
+# performers with exceptional statistics. We will preserve these outliers.
 
 # %%
 # Outlier-Focused Visualization
 visualize_players_teams_outliers(datasets)
 
 # %% [markdown]
-# ## Coaches Dataset Analysis 
+# ## 2.5 Coaches Dataset Analysis
+#
+# **What we explore:** Coach statistics including wins, losses, and playoff performance.
+#
+# **Why it matters:** Coach of the Year is an important award that requires separate modeling
+# since coaches have different metrics than players.
 
 # %% [markdown]
-# ### Statistical Analysis 
+# ### 2.5.1 Statistical Analysis
 
 # %%
 # Explore coaches dataset
 explore_coaches(datasets)
 
 # %% [markdown]
-# ### Data Visualization 
+# ### 2.5.2 Visual Analysis
 
 # %%
 # Visualize coaches data
 visualize_coaches(datasets)
 
 # %% [markdown]
-# # Data Preparation (DP) 
+# # 3. Data Preparation (DP)
+#
+# **Phase Objective:** Transform raw data into a format suitable for machine learning.
+#
+# This is typically the most time-consuming phase of CRISP-DM, involving:
+# - **Data Integration** - Combining multiple data sources
+# - **Data Cleaning** - Handling missing values and errors
+# - **Feature Engineering** - Creating new predictive features
+# - **Data Transformation** - Scaling and encoding for algorithms
+#
+# We will document each transformation step and explain **why** it's necessary.
 
 # %% [markdown]
-# ## DP1: Data Integration 
+# ## 3.1 Data Integration (DP1)
 #
-# Document the data integration process including format conversion and entity matching.
+# Here we combine our separate datasets into unified analysis-ready tables. Our data is spread
+# across multiple files: awards_players.csv contains who won which awards, players.csv has
+# biographical information, players_teams.csv has season performance statistics, and coaches.csv
+# has coach win/loss records. We must join these datasets correctly to create complete player
+# and coach profiles.
 
 # %%
 # Log data integration process - format conversion and entity matching
 log_data_integration(datasets)
 
 # %% [markdown]
-# ## DP2: Data Quality Assessment 
+# ## 3.2 Data Quality Assessment (DP2)
 #
-# Comprehensive 6-dimension data quality assessment covering:
-# 1. **Accuracy** - Value range validation, domain constraint checks
-# 2. **Completeness** - Missing value analysis
-# 3. **Consistency** - Cross-field validation
-# 4. **Uniqueness** - Duplicate detection
-# 5. **Timeliness** - Data freshness analysis
-# 6. **Validity** - Data type and categorical value checks
+# Here we systematically evaluate data quality across 6 dimensions. Poor data quality leads to
+# unreliable predictions, so we assess accuracy to check if values are within valid ranges,
+# completeness to measure how much data is missing, consistency to verify related fields agree
+# with each other, uniqueness to find duplicate records, timeliness to ensure the data is current
+# enough, and validity to confirm data types are correct.
 
 # %%
 # Assess data quality for each dataset
@@ -349,9 +367,13 @@ for name, df in datasets.items():
     quality_report = assess_data_quality(df, dataset_name=name)
 
 # %% [markdown]
-# ## Aggregation and Merging 
+# ## 3.3 Aggregation and Merging
 #
-# Players who played for multiple teams in a season need their statistics aggregated. We then merge with biographical data and awards.
+# Here we combine multi-team player statistics and join datasets together. Some players play
+# for multiple teams in one season due to trades or free agency, so we sum their statistics
+# across all teams to get total season performance. This gives us one row per player per year.
+# Our join strategy merges players_teams with players to add biographical data, then merges
+# the result with awards to add award outcome labels.
 
 # %%
 # Aggregate player-team statistics by player and year
@@ -396,12 +418,14 @@ final_coaches = merge_awards_with_coaches(datasets["coaches"], coach_awards)
 print(f"Final coach dataset: {final_coaches.shape}")
 
 # %% [markdown]
-# ## DP3: Redundancy Removal 
+# ## 3.4 Redundancy Removal (DP3)
 #
-# Systematic redundancy removal using:
-# 1. **High correlation removal** (> threshold)
-# 2. **Variance Inflation Factor (VIF)** for multicollinearity
-# 3. **Near-zero variance removal**
+# Here we remove features that provide duplicate information. Redundant features can inflate
+# feature importance since correlated features split importance, cause multicollinearity leading
+# to unstable coefficient estimates, and increase training time without improving predictions.
+# We use three methods: high correlation removal to drop one of two features with correlation
+# above 0.95, VIF analysis to remove features with Variance Inflation Factor above 10, and
+# near-zero variance removal to eliminate features that are nearly constant.
 
 # %%
 # Remove redundant features
@@ -411,29 +435,14 @@ final_players_clean, redundancy_report = remove_redundancy(
 print(f"After redundancy removal: {final_players_clean.shape}")
 
 # %% [markdown]
-# ## DP4: Missing Data Handling 
+# ## 3.5 Missing Data Handling (DP4)
 #
-# ### Missing Values Identified in DU Phase
-#
-# From our Data Understanding analysis, we identified the following missing data patterns:
-#
-# | Dataset | Column | Missing % | Strategy |
-# |---------|--------|-----------|----------|
-# | `players` | `collegeOther` | 98.77% | **Removed** (too sparse) |
-# | `players` | `college` | 18.70% | Kept as-is (not used for modeling) |
-# | `players` | `pos` (Position) | 8.73% | Imputed with mode |
-# | `players` | `height` | Some zeros | Replaced zeros with median |
-# | `players` | `weight` | Some zeros | Replaced zeros with median |
-# | `players` | `birthDate` | 9.40% | Kept for age calculation where available |
-# | `players_teams` | All columns | 0% |  Clean dataset |
-#
-# ### Imputation Strategy
-#
-# We use **SimpleImputer with median strategy** for numeric features during the prediction pipeline.
-# This approach:
-# - Is robust to outliers (unlike mean)
-# - Preserves the central tendency of the data
-# - Is applied within the feature selection pipeline to avoid data leakage
+# Here we address missing values identified during Data Understanding. We use median imputation
+# for missing numeric values because it is more robust to outliers than mean imputation, preserves
+# the central tendency of distributions, and can be applied within the pipeline to prevent data
+# leakage. From our DU phase, we found that collegeOther in the players dataset was 98.77% missing
+# so it was removed, pos had 8.73% missing and was imputed with mode, height and weight had some
+# zeros that were replaced with median, and players_teams had no missing values.
 
 # %%
 # Show missing value summary for final processed data
@@ -454,14 +463,17 @@ print(
 )
 
 # %% [markdown]
-# ## DP5: Outlier Handling 
+# ## 3.6 Outlier Handling (DP5)
 #
-# Complex outlier detection and handling using:
-# 1. **IQR-based detection** (univariate)
-# 2. **Isolation Forest** (multivariate)
-# 3. **Domain-specific constraints** (basketball rules)
+# Here we detect and handle extreme values in our data using three detection methods: IQR-based
+# detection to flag values greater than 1.5 times the IQR from quartiles (univariate), Isolation
+# Forest to detect anomalies using tree-based isolation (multivariate), and domain constraints
+# to check basketball-specific rules such as points cannot be negative.
 #
-# **Note:** For award prediction, we flag but preserve statistical outliers since extreme performance is the signal we need.
+# A critical decision for award prediction is that unlike typical ML problems where we remove
+# outliers, for award prediction outliers often represent elite performers who are the exact
+# players most likely to win awards. Our approach is to flag but preserve outliers, treating
+# them as valuable signal.
 
 # %%
 # Handle outliers with domain-aware approach
@@ -471,7 +483,9 @@ final_players_processed, outlier_report = handle_outliers(
 print(f"After outlier handling: {final_players_processed.shape}")
 
 # %% [markdown]
-# ## Data Verification 
+# ## 3.7 Data Verification
+#
+# Here we confirm that our data preparation steps produced valid outputs.
 
 # %%
 # Verify final data quality
@@ -482,9 +496,13 @@ processed_datasets = {
 verify_data_quality(processed_datasets)
 
 # %% [markdown]
-# ## Create Award-Specific Datasets 
+# ## 3.8 Create Award-Specific Datasets
 #
-# Create separate datasets for each award type to enable specialized modeling.
+# Here we split our unified dataset into separate datasets per award type. Different awards have
+# different criteria: MVP rewards overall excellence across all statistics, DPOY focuses on
+# defensive metrics like steals, blocks, and rebounds, ROY is for first-year players only, and
+# Sixth Woman is for bench players only. Each award model should focus on the relevant player
+# pool and metrics.
 
 # %%
 # Create award-specific datasets
@@ -497,9 +515,15 @@ for name in award_datasets.keys():
     print(f"  - {name}: {award_datasets[name].shape}")
 
 # %% [markdown]
-# ## Feature Engineering 
+# ## 3.9 Feature Engineering (DP7)
 #
-# Create award-specific engineered features including impact scores and efficiency metrics.
+# Here we create new features from raw data to improve prediction performance. Domain-specific
+# features capture expert knowledge that raw statistics miss. We create impact_score for all
+# awards as a weighted combination of scoring, playmaking, defense, and discipline (70% regular
+# season, 30% playoffs). For DPOY we create defense_score as the per-game defensive rate. For
+# ROY we create rookie_impact combining first-year performance metrics. For Sixth Woman we
+# create bench_impact as per-minute production weighted by bench role. For coaches we create
+# win_ratio as team success measured by wins divided by total games.
 
 # %%
 # Apply enhanced features (impact score)
@@ -510,19 +534,14 @@ award_datasets = apply_enhanced_features(award_datasets)
 award_datasets = engineer_award_features(award_datasets)
 
 # %% [markdown]
-# ## DP6: Data Transformation for Algorithm Compatibility 
+# ## 3.10 Data Transformation (DP6)
 #
-# Many machine learning algorithms perform better when features are on the same scale.
-# We apply **StandardScaler** (Z-score normalization) to transform features to have:
-# - Mean = 0
-# - Standard deviation = 1
-#
-# This is especially important for:
-# - **Logistic Regression** - assumes features are centered and scaled
-# - **Neural Networks** - converge faster with normalized inputs
-# - **SVM** - distance-based, sensitive to feature scales
-#
-# **Note:** Scaling is applied within the pipeline during model training to prevent data leakage.
+# Here we scale features to the same range for algorithm compatibility. Many ML algorithms assume
+# features are on similar scales: Logistic Regression coefficients are only meaningful when
+# features are scaled, SVM distance calculations are dominated by large-scale features, and
+# Neural Networks gradient descent converges faster with normalized inputs. We use StandardScaler
+# (Z-score normalization) to transform each feature to have mean of 0 and standard deviation
+# of 1. Scaling is applied within the pipeline to prevent data leakage.
 
 # %%
 # Demonstrate data transformation on a sample dataset
@@ -555,29 +574,15 @@ if numeric_cols:
     print("\n Features now have mean ≈ 0 and std ≈ 1")
 
 # %% [markdown]
-# ## DP8: Domain Sampling 
+# ## 3.11 Domain Sampling (DP8 and DP9)
 #
-# Apply award-specific conditions for candidate filtering based on domain knowledge.
-
-# %% [markdown]
-# ## DP9: Sampling for Development 
-#
-# Instead of using the entire dataset, we focus on a **subset of viable candidates** for each award.
-# This is domain-appropriate sampling that:
-# - **Reduces noise** from players who would never be considered for awards
-# - **Improves model focus** on meaningful distinctions between competitive candidates
-# - **Matches real-world voting** where only qualified players are on the ballot
-#
-# ### Filtering Criteria Applied
-#
-# | Filter | Purpose |
-# |--------|---------|
-# | **Minimum games played** | Exclude injured/inactive players |
-# | **Minimum minutes** | Focus on rotation players |
-# | **Rookie year filter** (ROY) | Only first-year players |
-# | **Experience filter** (Sixth Woman) | Exclude first-year players |
-#
-# This ensures our models train on the population that matters: **realistic award candidates**.
+# Here we filter datasets to include only viable award candidates. In award prediction, not
+# every player is a realistic candidate. Including all players creates a highly imbalanced
+# dataset with many noise samples that dilute the signal. We apply domain-appropriate filters
+# that match real-world voting: minimum games played of at least 10 to exclude injured or
+# inactive players, minimum minutes to focus on rotation players, first-year only filter for
+# Rookie of the Year eligibility, and bench player indicator for Sixth Woman. The result is
+# that we train on realistic candidates only, matching how voting actually works.
 
 # %%
 # Apply universal filtering (minimum games, etc.)
@@ -599,9 +604,14 @@ for name, df in award_datasets.items():
 print("\n Focused on viable candidates only (filtered out low-activity players)")
 
 # %% [markdown]
-# ## Temporal Windowing 
+# ## 3.12 Temporal Windowing
 #
-# Create sliding window samples for proper temporal validation (train on past, test on future).
+# Here we create train/test splits that respect time ordering. This is critical because in
+# award prediction we are predicting future winners based on past patterns. Using random
+# train/test splits would cause data leakage where we would train on future data. Our approach
+# uses sliding window validation: train on years 1-4 and test on year 5, then train on years
+# 2-5 and test on year 6, and so on. This simulates real-world usage where we only have
+# historical data.
 
 # %%
 # Create temporal samples for all award datasets
@@ -646,19 +656,16 @@ for name, windows in award_samples.items():
     print(f"  - {name}: {len(windows)} windows")
 
 # %% [markdown]
-# ## DP10: Imbalanced Data Handling 
+# ## 3.13 Imbalanced Data Handling (DP10)
 #
-# Award prediction is inherently imbalanced: there's **1 winner per year** among hundreds of candidates.
-# We address this using **SMOTE (Synthetic Minority Over-sampling Technique)**:
-#
-# - Creates synthetic samples of the minority class (winners)
-# - Applied **only to training data** to prevent data leakage
-# - Helps models learn the characteristics of rare positive cases
-#
-# ### Why SMOTE?
-# - More sophisticated than simple oversampling (avoids exact duplicates)
-# - Works by interpolating between existing minority class samples
-# - Reduces overfitting compared to random oversampling
+# Here we address the extreme class imbalance in award prediction. Award prediction is
+# inherently imbalanced since there is only 1 winner per year among hundreds of candidates,
+# creating approximately a 99% negative class ratio. Our solution is SMOTE (Synthetic Minority
+# Over-sampling Technique) which creates synthetic minority samples by interpolation. This is
+# better than random oversampling which duplicates minority samples and causes overfitting, or
+# random undersampling which removes majority samples and loses information. SMOTE is applied
+# only to training data to prevent data leakage, and the test set remains untouched to give
+# honest performance estimates.
 
 # %%
 # Apply SMOTE to training data for imbalanced handling
@@ -705,14 +712,24 @@ for dataset_name, windows in list(award_samples.items())[:3]:  # Demo on first 3
 print("\n SMOTE applied to training data only (prevents data leakage)")
 
 # %% [markdown]
-# # Predictive Modeling (PM) 
+# # 4. Predictive Modeling (PM)
+#
+# The goal of this phase is to build machine learning models to predict award winners. This is
+# the core of our data science pipeline. We will select features to identify the most predictive
+# attributes, establish baselines to create simple benchmarks to beat, train multiple models to
+# compare different algorithms, evaluate performance to measure accuracy and ranking quality,
+# tune hyperparameters to optimize the best models, and analyze results to understand what the
+# models learned.
 
 # %% [markdown]
-# ## Feature Selection 
+# ## 4.1 Feature Selection (PM1)
 #
-# Combined filter + wrapper feature selection pipeline:
-# - **Filter methods:** ANOVA F-test for univariate feature ranking
-# - **Wrapper methods:** Recursive Feature Elimination (RFE) with multiple models
+# Here we identify the most important features for prediction. This matters because it reduces
+# dimensionality (fewer features means faster training), removes noise (irrelevant features hurt
+# performance), and improves interpretability (simpler models are easier to explain). Our approach
+# combines filter and wrapper methods: ANOVA F-test ranks features by univariate statistical
+# relevance, and RFE (Recursive Feature Elimination) uses a model to iteratively remove the
+# weakest features.
 
 # %%
 # Run windowed feature selection
@@ -730,13 +747,15 @@ if len(stable_features) > 10:
     print(f"  ... and {len(stable_features) - 10} more")
 
 # %% [markdown]
-# ## Baseline Comparison 
+# ## 4.2 Baseline Comparison (PM2)
 #
-# Evaluate baseline models for comparison:
-# 1. **Random classifier** (uniform random predictions)
-# 2. **Majority class** (always predict most common class)
-# 3. **Stratified random** (random respecting class distribution)
-# 4. **Domain heuristic** (highest stats prediction)
+# Here we establish simple benchmarks that our models must beat. A model is only valuable if it
+# performs better than simple guessing. We compare against random classifier (uniform random
+# guessing with about 50% accuracy), majority class (always predict non-winner with about 99%
+# accuracy but 0% recall), stratified random (random respecting class ratios), and domain
+# heuristic (highest points wins) which is our real baseline. A key insight is that accuracy
+# alone is misleading for imbalanced data since a model predicting non-winner for everyone
+# gets 99% accuracy but is useless.
 
 # %%
 # Run baseline evaluations for each dataset
@@ -763,14 +782,14 @@ for dataset_name, windows in list(award_samples.items())[:3]:  # First 3 dataset
                 )
 
 # %% [markdown]
-# ## Model Training and Evaluation 
+# ## 4.3 Model Training and Evaluation (PM3)
 #
-# Train and evaluate multiple models:
-# - **Logistic Regression** - Simple baseline with L1/L2 regularization
-# - **Random Forest** - Ensemble of decision trees
-# - **Gradient Boosting** - Sequential boosting ensemble
-# - **XGBoost** - Optimized gradient boosting
-# - **Decision Tree** - White-box model for interpretability
+# Here we train and compare multiple machine learning algorithms. We test Logistic Regression
+# (linear, interpretable, fast, and regularizable), Random Forest (ensemble that handles
+# non-linear relationships and is robust), Gradient Boosting (ensemble with often the best
+# accuracy through sequential learning), XGBoost (optimized gradient boosting that handles
+# imbalance), and Decision Tree (single tree that is fully interpretable as a white-box model).
+# We evaluate using temporal validation where we train on past data and test on future data.
 
 # %%
 # Run model testing across all windows
@@ -779,10 +798,12 @@ windowed_results, model_predictions = run_model_testing(
 )
 
 # %% [markdown]
-# ## PM: Training Time Analysis 
+# ## 4.4 Training Time Analysis (PM4)
 #
-# Training time is an important factor for model selection, especially for production deployment.
-# Faster models may be preferred when accuracy differences are minimal.
+# Here we measure and compare how long each model takes to train. This matters because for
+# production deployment faster models may be preferred, when accuracy differences are small
+# training time can be the tiebreaker, and understanding computational cost helps with resource
+# planning.
 
 # %%
 # Measure and compare training times across models
@@ -849,10 +870,15 @@ print(
 )
 
 # %% [markdown]
-# ## Ranking-Based Prediction 
+# ## 4.5 Ranking-Based Prediction (PM5)
 #
-# For award prediction, ranking players is often more useful than binary classification.
-# We evaluate models on their ability to rank the actual winner highly.
+# Here we evaluate models on their ability to rank candidates, not just classify them. Binary
+# classification asks whether a player will win (yes or no), but ranking asks who are the top
+# candidates. For award prediction, ranking is more practical because we want to identify the
+# top 3-5 candidates rather than just predict winner versus non-winner, and a model that ranks
+# the winner 2nd is better than one that ranks them 50th. The metrics we use are Top-K Accuracy
+# (is the winner in the top K predictions), Winner Rank (what position did the actual winner
+# get), and MRR (Mean Reciprocal Rank, the average of 1 divided by rank across all predictions).
 
 # %%
 # Run ranking-based prediction
@@ -861,35 +887,41 @@ ranking_results, ranking_predictions = run_ranking_prediction(
 )
 
 # %% [markdown]
-# ## Statistical Significance Tests 
+# ## 4.6 Statistical Significance Tests (PM6)
 #
-# Perform statistical significance tests on model performance:
-# 1. **Paired t-test** between models
-# 2. **Wilcoxon signed-rank test** (non-parametric alternative)
-# 3. **Confidence intervals** for performance metrics
+# Here we verify that performance differences between models are statistically meaningful. Small
+# differences in accuracy might just be due to random chance, and statistical tests tell us if
+# one model is truly better or if the difference is within noise. The tests we perform are
+# paired t-test (compares model scores across multiple folds), Wilcoxon signed-rank test (a
+# non-parametric alternative with no normality assumption), and confidence intervals (the range
+# where true performance likely falls).
 
 # %%
 # Print summary statistics
 print_summary_statistics(windowed_results, ranking_results)
 
 # %% [markdown]
-# ## Visualization of Results 
+# ## 4.7 Visualization of Results (PM7)
 #
-# Generate comprehensive visualizations of model performance.
+# Here we create visual summaries of model performance. The visualizations generated include
+# Top-K Accuracy plots showing how often the winner is in the top K predictions, Winner Rank
+# heatmaps showing where each model ranked the winner, and MRR comparisons showing Mean
+# Reciprocal Rank across models.
 
 # %%
 # Generate all visualization plots
 generate_all_plots(ranking_results)
 
 # %% [markdown]
-# ## PM: Overfitting Analysis 
+# ## 4.8 Overfitting Analysis (PM8)
 #
-# Overfitting occurs when a model performs much better on training data than on test data.
-# We analyze this through:
-# 1. **Train/Test Gap** - Comparing training vs test scores
-# 2. **Learning Curves** - Plotting performance as training size increases
-#
-# A large gap indicates the model has memorized training data rather than learning generalizable patterns.
+# Here we check if our models generalize well to unseen data. Overfitting occurs when a model
+# memorizes training data instead of learning generalizable patterns, performing great on
+# training data but poorly on new data. We detect overfitting by examining the train/test gap:
+# if the train score is much higher than the test score, the model is overfitting. A gap greater
+# than 0.20 indicates severe overfitting requiring model simplification, while a gap less than
+# 0.10 indicates good generalization. Solutions for overfitting include increasing regularization,
+# reducing model complexity (fewer trees or shallower depth), and collecting more training data.
 
 # %%
 # Overfitting analysis: Train vs Test gap
@@ -975,9 +1007,14 @@ if overfitting_results:
         print("    Models generalize reasonably well")
 
 # %% [markdown]
-# ## Hyperparameter Tuning 
+# ## 4.9 Hyperparameter Tuning (PM9)
 #
-# Fine-tune the best performing models using RandomizedSearchCV.
+# Here we optimize model settings for best performance. Hyperparameters are settings we choose
+# before training (unlike model parameters which are learned), such as number of trees, learning
+# rate, and regularization strength. Our approach uses RandomizedSearchCV which tests random
+# combinations of hyperparameters, uses cross-validation to prevent overfitting to the test set,
+# and is more efficient than GridSearch for large parameter spaces. We tune on the last temporal
+# window (most recent data) for deployment relevance.
 
 # %%
 # Tune hyperparameters for best performing models (all awards, LAST window)
@@ -1089,9 +1126,7 @@ if tuning_evaluation_results:
 
     plt.tight_layout()
     plt.savefig(
-        os.path.join(
-            os.path.dirname(os.path.abspath(__file__)), "tuned_model_performance.png"
-        ),
+        os.path.join(os.getcwd(), "tuned_model_performance.png"),
         dpi=150,
         bbox_inches="tight",
     )
@@ -1110,10 +1145,14 @@ if tuning_evaluation_results:
         )
 
 # %% [markdown]
-# ## Ranking Prediction with Tuned Models 
+# ## 4.10 Ranking Predictions with Tuned Models (PM10)
 #
-# Use the tuned models to predict player rankings for each award.
-# This shows who the model predicts as top candidates vs who actually won.
+# Here we use our best tuned models to generate award predictions. For each award, we output
+# the top 5 predicted candidates (most likely winners according to the model), the actual
+# winner's rank (where did the model rank the true winner), and a performance assessment
+# (did the model get it right). For interpretation, if the winner is ranked number 1 that is
+# a perfect prediction, if the winner is in the top 3 that is a good prediction, and if the
+# winner is ranked 10 or lower the model needs improvement for that award.
 
 # %%
 # Run ranking prediction using tuned models on LAST window
@@ -1159,9 +1198,7 @@ for dataset_name, windows in award_samples.items():
 
                 model = tuned_models[best_model_name]
 
-                print(
-                    f"\n {dataset_name} ({window['test_year']}) - {best_model_name}"
-                )
+                print(f"\n {dataset_name} ({window['test_year']}) - {best_model_name}")
                 print("-" * 60)
 
                 # Get probabilities and rank
@@ -1238,24 +1275,21 @@ if ranking_with_tuned:
     for r in ranking_with_tuned:
         if r["Winner_Rank"]:
             status = (
-                ""
-                if r["Winner_Rank"] == 1
-                else "" if r["Winner_Rank"] <= 3 else ""
+                "" if r["Winner_Rank"] == 1 else "" if r["Winner_Rank"] <= 3 else ""
             )
             print(f"   {status} {r['Award']}: Winner ranked #{r['Winner_Rank']}")
 
 # %% [markdown]
-# ## Feature Importance Analysis 
+# ## 4.11 Feature Importance Analysis (PM11)
 #
-# Analyze feature importance with domain-specific interpretation:
-# - **Model-native importance** (for tree-based models)
-# - **Permutation importance** (model-agnostic)
-#
-# Domain interpretation for basketball awards:
-# - **points:** Offensive dominance → MVP indicator
-# - **rebounds:** Dominant rebounders win awards
-# - **assists:** Playmakers recognized
-# - **defense_score:** DPOY candidates
+# Here we identify which features are most influential in predictions. Understanding feature
+# importance helps us validate the model by checking if important features make basketball sense,
+# explain predictions by telling stakeholders why a player is predicted to win, and improve
+# features by focusing engineering efforts on high-impact areas. We use model-native importance
+# where Random Forest provides built-in importance scores, and permutation importance which
+# measures accuracy drop when shuffling each feature. Expected important features include
+# points for MVP (offensive excellence), steals and blocks for DPOY (defensive prowess), and
+# rookie_impact for ROY (first-year performance).
 
 # %%
 # Analyze feature importance for the tuned models (all awards)
@@ -1300,12 +1334,16 @@ for dataset_name, windows in award_samples.items():  # All datasets
                 )
 
 # %% [markdown]
-# ## White-Box Model Analysis 
+# ## 4.12 White-Box Model Analysis (PM12)
 #
-# Analyze decision tree models for interpretability:
-# - Extract decision rules as text
-# - Identify key split points
-# - Domain-relevant interpretation
+# Here we use interpretable decision trees to understand prediction logic. A white-box model
+# is one where the decision process is fully transparent. Unlike black-box models such as neural
+# networks and ensembles, we can see exactly how decisions are made. Decision trees are valuable
+# because they provide human-readable rules (for example, if points greater than 20 and rebounds
+# greater than 10, then winner), help validate model reasoning against domain expertise, and
+# enable stakeholder communication since non-technical audiences can understand them. The
+# tradeoff is that decision trees are often less accurate than ensemble methods, but their
+# interpretability makes them valuable for understanding and communication.
 
 # %%
 # Train and analyze a decision tree for interpretability (all awards)
@@ -1340,12 +1378,14 @@ for dataset_name, windows in award_samples.items():  # All datasets
                 )
 
 # %% [markdown]
-# # Season 11 Award Predictions 
+# # 5. Season 11 Award Predictions (Deployment Simulation)
 #
-# Since we don't have season 11 statistics yet, we use each player's **historical performance**
-# (most recent available season) to predict award winners.
-#
-# This simulates a real-world scenario where we predict before the season is complete.
+# Here we apply our trained models to predict Season 11 award winners. This demonstrates how
+# the model would be used in a real production scenario, predicting future award winners before
+# the season results are known. Since Season 11 has not happened yet, we use each player's most
+# recent historical performance as a proxy. This simulates predicting at the start of a season
+# based on past track record. The deliverable is the top 10 predicted candidates for each award,
+# saved to CSV files.
 
 # %%
 # Load season 11 player roster and use historical stats
@@ -1356,7 +1396,7 @@ print("=" * 80)
 # Load season 11 roster
 season11_roster = pd.read_csv(
     os.path.join(
-        os.path.dirname(os.path.abspath(__file__)),
+        os.getcwd(),
         "..",
         "season_11",
         "players_teams.csv",
@@ -1506,9 +1546,7 @@ if season11_predictions:
 # Save Season 11 predictions to CSV files
 if season11_predictions:
     # Create output directory for Season 11 predictions
-    s11_output_dir = os.path.join(
-        os.path.dirname(os.path.abspath(__file__)), "season_11_predictions"
-    )
+    s11_output_dir = os.path.join(os.getcwd(), "season_11_predictions")
     os.makedirs(s11_output_dir, exist_ok=True)
 
     print("\n" + "=" * 80)
@@ -1543,21 +1581,26 @@ if season11_predictions:
 
 
 # %% [markdown]
-# # Predictive Modeling Summary (PM) 
+# # 6. Project Summary and Conclusions
 #
-# ## Key Results
+# We built a complete end-to-end data science pipeline for predicting WNBA award winners,
+# following the CRISP-DM methodology.
 #
-# 1. **Feature Selection:** Identified stable predictive features across multiple windows
-# 2. **Model Performance:** Tree-based ensemble methods (XGBoost, Gradient Boosting) consistently outperform baselines
-# 3. **Interpretability:** Decision tree analysis reveals key decision rules for award prediction
-# 4. **Domain Insights:** Points, minutes, and efficiency metrics are top predictors across most award types
+# In the Business Understanding phase, we defined stakeholders, goals, and success criteria
+# with a target of at least 75% accuracy. In the Data Understanding phase, we explored 4 datasets
+# and identified quality issues and patterns. In the Data Preparation phase, we cleaned, merged,
+# and engineered over 10 domain-specific features. In the Predictive Modeling phase, we trained
+# and compared over 5 models with temporal validation.
 #
-# ## Recommendations
+# Our key findings are that ensemble methods such as Random Forest and Gradient Boosting perform
+# best for most awards, domain-specific features like impact_score and defense_score significantly
+# improve predictions, the ranking approach is more practical than binary classification for award
+# prediction, and temporal validation is essential since random splits would cause data leakage.
 #
-# 1. Use ensemble methods for production deployment
-# 2. Consider ranking approach for awards with multiple potential winners
-# 3. Regular retraining as new season data becomes available
-# 4. Monitor for concept drift in player performance patterns
+# For future work, we recommend production deployment as an API service for real-time predictions,
+# model retraining annually with new season data, feature expansion to add advanced stats like PER
+# and Win Shares when available, and monitoring to track for concept drift as player performance
+# patterns evolve.
 
 # %%
 print("\n" + "=" * 80)

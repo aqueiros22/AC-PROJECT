@@ -1581,9 +1581,150 @@ def generate_all_plots(ranking_results):
     plot_rank_distribution(ranking_results)
     print(" Plot 4: Winner Rank Distribution")
 
+    plot_window_evolution(ranking_results)
+    print(" Plot 5: Performance Evolution by Window")
+
     print("\n" + "=" * 100)
     print(" ALL VISUALIZATIONS COMPLETE")
     print("=" * 100)
+
+
+def plot_window_evolution(ranking_results):
+    """Show how model performance evolves across temporal windows"""
+
+    fig, axes = plt.subplots(2, 2, figsize=(16, 12))
+    fig.suptitle(
+        "Performance Evolution by Temporal Window", fontsize=16, fontweight="bold"
+    )
+
+    # Collect window-level data for each model
+    model_window_data = defaultdict(lambda: defaultdict(list))
+
+    for dataset_name in ranking_results.keys():
+        for model_name in RANKING_MODELS.keys():
+            results = ranking_results[dataset_name][model_name]
+            for i, r in enumerate(results):
+                window_idx = i + 1
+                model_window_data[model_name]["window"].append(window_idx)
+                model_window_data[model_name]["winner_rank"].append(r["winner_rank"])
+                model_window_data[model_name]["mrr"].append(r["mrr"])
+                model_window_data[model_name]["top3_acc"].append(r["top_3_accuracy"])
+                model_window_data[model_name]["top5_acc"].append(r["top_5_accuracy"])
+
+    if not model_window_data:
+        print(" No window data to plot")
+        return
+
+    colors = sns.color_palette("husl", len(model_window_data))
+
+    # Plot 1: Winner Rank by Window
+    ax1 = axes[0, 0]
+    for idx, (model_name, data) in enumerate(model_window_data.items()):
+        # Group by window and average
+        window_ranks = defaultdict(list)
+        for w, r in zip(data["window"], data["winner_rank"]):
+            window_ranks[w].append(r)
+        windows = sorted(window_ranks.keys())
+        avg_ranks = [np.mean(window_ranks[w]) for w in windows]
+        ax1.plot(
+            windows,
+            avg_ranks,
+            marker="o",
+            label=model_name,
+            color=colors[idx],
+            linewidth=2,
+            markersize=8,
+        )
+
+    ax1.set_xlabel("Temporal Window", fontweight="bold")
+    ax1.set_ylabel("Average Winner Rank", fontweight="bold")
+    ax1.set_title("Winner Rank Evolution", fontsize=12, fontweight="bold")
+    ax1.legend(loc="upper right", fontsize=9)
+    ax1.invert_yaxis()  # Lower rank is better
+    ax1.grid(True, alpha=0.3)
+
+    # Plot 2: MRR by Window
+    ax2 = axes[0, 1]
+    for idx, (model_name, data) in enumerate(model_window_data.items()):
+        window_mrr = defaultdict(list)
+        for w, m in zip(data["window"], data["mrr"]):
+            window_mrr[w].append(m)
+        windows = sorted(window_mrr.keys())
+        avg_mrr = [np.mean(window_mrr[w]) for w in windows]
+        ax2.plot(
+            windows,
+            avg_mrr,
+            marker="s",
+            label=model_name,
+            color=colors[idx],
+            linewidth=2,
+            markersize=8,
+        )
+
+    ax2.set_xlabel("Temporal Window", fontweight="bold")
+    ax2.set_ylabel("Mean Reciprocal Rank (MRR)", fontweight="bold")
+    ax2.set_title("MRR Evolution", fontsize=12, fontweight="bold")
+    ax2.legend(loc="lower right", fontsize=9)
+    ax2.set_ylim(0, 1)
+    ax2.grid(True, alpha=0.3)
+
+    # Plot 3: Top-3 Accuracy by Window
+    ax3 = axes[1, 0]
+    for idx, (model_name, data) in enumerate(model_window_data.items()):
+        window_top3 = defaultdict(list)
+        for w, t in zip(data["window"], data["top3_acc"]):
+            window_top3[w].append(t)
+        windows = sorted(window_top3.keys())
+        avg_top3 = [np.mean(window_top3[w]) * 100 for w in windows]
+        ax3.plot(
+            windows,
+            avg_top3,
+            marker="^",
+            label=model_name,
+            color=colors[idx],
+            linewidth=2,
+            markersize=8,
+        )
+
+    ax3.set_xlabel("Temporal Window", fontweight="bold")
+    ax3.set_ylabel("Top-3 Accuracy (%)", fontweight="bold")
+    ax3.set_title("Top-3 Accuracy Evolution", fontsize=12, fontweight="bold")
+    ax3.legend(loc="lower right", fontsize=9)
+    ax3.set_ylim(0, 100)
+    ax3.grid(True, alpha=0.3)
+
+    # Plot 4: Top-5 Accuracy by Window
+    ax4 = axes[1, 1]
+    for idx, (model_name, data) in enumerate(model_window_data.items()):
+        window_top5 = defaultdict(list)
+        for w, t in zip(data["window"], data["top5_acc"]):
+            window_top5[w].append(t)
+        windows = sorted(window_top5.keys())
+        avg_top5 = [np.mean(window_top5[w]) * 100 for w in windows]
+        ax4.plot(
+            windows,
+            avg_top5,
+            marker="D",
+            label=model_name,
+            color=colors[idx],
+            linewidth=2,
+            markersize=8,
+        )
+
+    ax4.set_xlabel("Temporal Window", fontweight="bold")
+    ax4.set_ylabel("Top-5 Accuracy (%)", fontweight="bold")
+    ax4.set_title("Top-5 Accuracy Evolution", fontsize=12, fontweight="bold")
+    ax4.legend(loc="lower right", fontsize=9)
+    ax4.set_ylim(0, 100)
+    ax4.grid(True, alpha=0.3)
+
+    plt.tight_layout()
+    plt.savefig(
+        os.path.join(os.getcwd(), "window_evolution.png"), dpi=150, bbox_inches="tight"
+    )
+    plt.show()
+
+    print(" Saved: window_evolution.png")
 
 
 # ============================================================================
@@ -1789,7 +1930,6 @@ def run_full_prediction_pipeline(
 
     # Visualizations
     generate_all_plots(ranking_results)
-
 
     return {
         "windowed_feature_sets": windowed_feature_sets,
