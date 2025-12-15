@@ -20,7 +20,7 @@ try:
     STATSMODELS_AVAILABLE = True
 except ImportError:
     STATSMODELS_AVAILABLE = False
-    print("⚠️ statsmodels not available. VIF calculation will be skipped.")
+    print(" statsmodels not available. VIF calculation will be skipped.")
 
 # Optional: SMOTE for imbalanced data (handled in prediction.py pipeline)
 try:
@@ -30,7 +30,7 @@ try:
     IMBLEARN_AVAILABLE = True
 except ImportError:
     IMBLEARN_AVAILABLE = False
-    print("⚠️ imblearn not available. SMOTE features will be disabled.")
+    print(" imblearn not available. SMOTE features will be disabled.")
 
 warnings.filterwarnings("ignore")
 
@@ -64,7 +64,7 @@ def load_processed_datasets():
 
 def log_data_integration(datasets):
     print("\n" + "=" * 80)
-    print("📊 DP1: DATA INTEGRATION REPORT")
+    print(" DP1: DATA INTEGRATION REPORT")
     print("=" * 80)
 
     # Entity matching statistics
@@ -106,13 +106,13 @@ def log_data_integration(datasets):
     # Format conversions
     print("\n### Format Conversions Applied ###")
     print(
-        "  ✓ Award names standardized (e.g., 'Kim Perrot Sportsmanship' → 'Kim Perrot Sportsmanship Award')"
+        "   Award names standardized (e.g., 'Kim Perrot Sportsmanship' → 'Kim Perrot Sportsmanship Award')"
     )
-    print("  ✓ bioID renamed to playerID for consistent entity matching")
-    print("  ✓ Year columns validated as integers")
-    print("  ✓ Categorical positions (pos) preserved as string type")
+    print("   bioID renamed to playerID for consistent entity matching")
+    print("   Year columns validated as integers")
+    print("   Categorical positions (pos) preserved as string type")
 
-    print("\n✅ Data integration validation complete")
+    print("\n Data integration validation complete")
     return True
 
 
@@ -123,7 +123,7 @@ def log_data_integration(datasets):
 
 def assess_data_quality(df, dataset_name="Dataset"):
     print("\n" + "=" * 80)
-    print(f"📊 DP2: DATA QUALITY ASSESSMENT - {dataset_name}")
+    print(f" DP2: DATA QUALITY ASSESSMENT - {dataset_name}")
     print("=" * 80)
 
     quality_report = {
@@ -156,16 +156,16 @@ def assess_data_quality(df, dataset_name="Dataset"):
             violations = ((df[col] < min_val) | (df[col] > max_val)).sum()
             if violations > 0:
                 accuracy_issues.append(f"{col}: {violations} out-of-range values")
-                print(f"  ⚠️ {col}: {violations} values outside [{min_val}, {max_val}]")
+                print(f"   {col}: {violations} values outside [{min_val}, {max_val}]")
             else:
-                print(f"  ✓ {col}: All values within valid range")
+                print(f"   {col}: All values within valid range")
 
     accuracy_score = 1.0 - (len(accuracy_issues) / max(len(constraints), 1))
     quality_report["dimensions"]["accuracy"] = {
         "score": accuracy_score,
         "issues": accuracy_issues,
     }
-    print(f"  📈 Accuracy Score: {accuracy_score:.2%}")
+    print(f"   Accuracy Score: {accuracy_score:.2%}")
 
     # 2. COMPLETENESS - Missing value analysis
     print("\n### 2. COMPLETENESS (Missing Values) ###")
@@ -177,19 +177,19 @@ def assess_data_quality(df, dataset_name="Dataset"):
         if missing_pct[col] > 0:
             completeness_issues.append(f"{col}: {missing_pct[col]:.1f}% missing")
             if missing_pct[col] > 10:
-                print(f"  ⚠️ {col}: {missing_pct[col]:.1f}% missing (high)")
+                print(f"   {col}: {missing_pct[col]:.1f}% missing (high)")
             else:
-                print(f"  ℹ️ {col}: {missing_pct[col]:.1f}% missing")
+                print(f"   {col}: {missing_pct[col]:.1f}% missing")
 
     if not completeness_issues:
-        print("  ✓ No missing values detected")
+        print("   No missing values detected")
 
     completeness_score = 1.0 - (df.isnull().sum().sum() / (len(df) * len(df.columns)))
     quality_report["dimensions"]["completeness"] = {
         "score": completeness_score,
         "issues": completeness_issues,
     }
-    print(f"  📈 Completeness Score: {completeness_score:.2%}")
+    print(f"   Completeness Score: {completeness_score:.2%}")
 
     # 3. CONSISTENCY - Cross-field logical checks
     print("\n### 3. CONSISTENCY (Logical Cross-Field Checks) ###")
@@ -200,18 +200,18 @@ def assess_data_quality(df, dataset_name="Dataset"):
         violations = (df["GS"] > df["GP"]).sum()
         if violations > 0:
             consistency_issues.append(f"GS > GP: {violations} violations")
-            print(f"  ⚠️ GS > GP: {violations} records")
+            print(f"   GS > GP: {violations} records")
         else:
-            print(f"  ✓ GS ≤ GP: Consistent")
+            print(f"   GS ≤ GP: Consistent")
 
     # Check: fg_made <= fg_attempted
     if "fgMade" in df.columns and "fgAttempted" in df.columns:
         violations = (df["fgMade"] > df["fgAttempted"]).sum()
         if violations > 0:
             consistency_issues.append(f"fgMade > fgAttempted: {violations} violations")
-            print(f"  ⚠️ fgMade > fgAttempted: {violations} records")
+            print(f"   fgMade > fgAttempted: {violations} records")
         else:
-            print(f"  ✓ fgMade ≤ fgAttempted: Consistent")
+            print(f"   fgMade ≤ fgAttempted: Consistent")
 
     # Check: won + lost reasonable for coach
     if "won" in df.columns and "lost" in df.columns:
@@ -220,14 +220,14 @@ def assess_data_quality(df, dataset_name="Dataset"):
         if violations > 0:
             consistency_issues.append(f"won + lost > 82: {violations} violations")
         else:
-            print(f"  ✓ Total games ≤ 82: Consistent")
+            print(f"   Total games ≤ 82: Consistent")
 
     consistency_score = 1.0 - (len(consistency_issues) / 5)  # Up to 5 checks
     quality_report["dimensions"]["consistency"] = {
         "score": max(0, consistency_score),
         "issues": consistency_issues,
     }
-    print(f"  📈 Consistency Score: {max(0, consistency_score):.2%}")
+    print(f"   Consistency Score: {max(0, consistency_score):.2%}")
 
     # 4. UNIQUENESS - Duplicate detection
     print("\n### 4. UNIQUENESS (Duplicate Detection) ###")
@@ -237,9 +237,9 @@ def assess_data_quality(df, dataset_name="Dataset"):
     full_duplicates = df.duplicated().sum()
     if full_duplicates > 0:
         uniqueness_issues.append(f"{full_duplicates} fully duplicate rows")
-        print(f"  ⚠️ {full_duplicates} fully duplicate rows")
+        print(f"   {full_duplicates} fully duplicate rows")
     else:
-        print(f"  ✓ No fully duplicate rows")
+        print(f"   No fully duplicate rows")
 
     # Check primary key uniqueness
     if "playerID" in df.columns and "year" in df.columns:
@@ -248,16 +248,16 @@ def assess_data_quality(df, dataset_name="Dataset"):
             uniqueness_issues.append(
                 f"{pk_duplicates} duplicate (playerID, year) pairs"
             )
-            print(f"  ⚠️ {pk_duplicates} duplicate (playerID, year) combinations")
+            print(f"   {pk_duplicates} duplicate (playerID, year) combinations")
         else:
-            print(f"  ✓ (playerID, year) is unique - valid primary key")
+            print(f"   (playerID, year) is unique - valid primary key")
 
     uniqueness_score = 1.0 - (full_duplicates / max(len(df), 1))
     quality_report["dimensions"]["uniqueness"] = {
         "score": uniqueness_score,
         "issues": uniqueness_issues,
     }
-    print(f"  📈 Uniqueness Score: {uniqueness_score:.2%}")
+    print(f"   Uniqueness Score: {uniqueness_score:.2%}")
 
     # 5. TIMELINESS - Data freshness
     print("\n### 5. TIMELINESS (Data Freshness) ###")
@@ -267,9 +267,9 @@ def assess_data_quality(df, dataset_name="Dataset"):
         year_range = df["year"].max() - df["year"].min()
         latest_year = df["year"].max()
         print(
-            f"  📅 Year range: {df['year'].min()} - {latest_year} ({year_range + 1} seasons)"
+            f"   Year range: {df['year'].min()} - {latest_year} ({year_range + 1} seasons)"
         )
-        print(f"  📅 Unique years: {df['year'].nunique()}")
+        print(f"   Unique years: {df['year'].nunique()}")
 
         # Check for gaps in years
         years = sorted(df["year"].unique())
@@ -277,16 +277,16 @@ def assess_data_quality(df, dataset_name="Dataset"):
         missing_years = set(expected_years) - set(years)
         if missing_years:
             timeliness_issues.append(f"Missing years: {sorted(missing_years)}")
-            print(f"  ⚠️ Missing years: {sorted(missing_years)}")
+            print(f"   Missing years: {sorted(missing_years)}")
         else:
-            print(f"  ✓ No gaps in year coverage")
+            print(f"   No gaps in year coverage")
 
     timeliness_score = 1.0 if not timeliness_issues else 0.8
     quality_report["dimensions"]["timeliness"] = {
         "score": timeliness_score,
         "issues": timeliness_issues,
     }
-    print(f"  📈 Timeliness Score: {timeliness_score:.2%}")
+    print(f"   Timeliness Score: {timeliness_score:.2%}")
 
     # 6. VALIDITY - Data type and categorical checks
     print("\n### 6. VALIDITY (Data Type & Categorical Checks) ###")
@@ -300,9 +300,9 @@ def assess_data_quality(df, dataset_name="Dataset"):
         ].unique()
         if len(invalid_pos) > 0:
             validity_issues.append(f"Invalid positions: {list(invalid_pos)}")
-            print(f"  ⚠️ Invalid positions found: {list(invalid_pos)[:5]}")
+            print(f"   Invalid positions found: {list(invalid_pos)[:5]}")
         else:
-            print(f"  ✓ All positions are valid")
+            print(f"   All positions are valid")
 
     # Check numeric columns are actually numeric
     for col in numeric_cols[:10]:  # Check first 10 numeric columns
@@ -310,21 +310,21 @@ def assess_data_quality(df, dataset_name="Dataset"):
             validity_issues.append(f"{col} has unexpected type: {df[col].dtype}")
 
     if not validity_issues:
-        print(f"  ✓ All checked columns have valid data types")
+        print(f"   All checked columns have valid data types")
 
     validity_score = 1.0 - (len(validity_issues) / 10)
     quality_report["dimensions"]["validity"] = {
         "score": max(0, validity_score),
         "issues": validity_issues,
     }
-    print(f"  📈 Validity Score: {max(0, validity_score):.2%}")
+    print(f"   Validity Score: {max(0, validity_score):.2%}")
 
     # Overall score
     dimension_scores = [d["score"] for d in quality_report["dimensions"].values()]
     quality_report["overall_score"] = np.mean(dimension_scores)
 
     print("\n" + "-" * 40)
-    print(f"🏆 OVERALL DATA QUALITY SCORE: {quality_report['overall_score']:.2%}")
+    print(f" OVERALL DATA QUALITY SCORE: {quality_report['overall_score']:.2%}")
     print("-" * 40)
 
     # KNOWLEDGE EXTRACTION
@@ -350,7 +350,7 @@ def assess_data_quality(df, dataset_name="Dataset"):
 def remove_redundancy(df, correlation_threshold=0.95, vif_threshold=10.0, verbose=True):
     if verbose:
         print("\n" + "=" * 80)
-        print("📊 DP3: REDUNDANCY REMOVAL")
+        print(" DP3: REDUNDANCY REMOVAL")
         print("=" * 80)
 
     df_clean = df.copy()
@@ -373,7 +373,7 @@ def remove_redundancy(df, correlation_threshold=0.95, vif_threshold=10.0, verbos
 
     if len(feature_cols) < 2:
         if verbose:
-            print("  ℹ️ Not enough numeric features for redundancy analysis")
+            print("   Not enough numeric features for redundancy analysis")
         removal_report["final_features"] = len(df_clean.columns)
         return df_clean, removal_report
 
@@ -407,17 +407,17 @@ def remove_redundancy(df, correlation_threshold=0.95, vif_threshold=10.0, verbos
                 cols_to_remove.add(col2)
             if verbose:
                 print(
-                    f"  ⚠️ {col1} ↔ {col2}: r={corr_val:.3f} → Removing {list(cols_to_remove)[-1]}"
+                    f"   {col1} ↔ {col2}: r={corr_val:.3f} → Removing {list(cols_to_remove)[-1]}"
                 )
 
     if cols_to_remove:
         df_clean = df_clean.drop(columns=list(cols_to_remove))
         removal_report["correlation_removed"] = list(cols_to_remove)
         if verbose:
-            print(f"  ✓ Removed {len(cols_to_remove)} highly correlated features")
+            print(f"   Removed {len(cols_to_remove)} highly correlated features")
     else:
         if verbose:
-            print(f"  ✓ No highly correlated features found")
+            print(f"   No highly correlated features found")
 
     # 2. VARIANCE INFLATION FACTOR (VIF) - for multicollinearity
     if verbose:
@@ -428,14 +428,14 @@ def remove_redundancy(df, correlation_threshold=0.95, vif_threshold=10.0, verbos
 
     if not STATSMODELS_AVAILABLE:
         if verbose:
-            print("  ℹ️ statsmodels not installed. Skipping VIF analysis.")
+            print("   statsmodels not installed. Skipping VIF analysis.")
     elif len(remaining_features) > 50:
         # Skip VIF for too many features - it's O(n² × features) and very slow
         if verbose:
             print(
-                f"  ℹ️ Skipping VIF analysis (too many features: {len(remaining_features)})"
+                f"   Skipping VIF analysis (too many features: {len(remaining_features)})"
             )
-            print("  📝 Correlation-based removal already handles multicollinearity")
+            print("   Correlation-based removal already handles multicollinearity")
     elif len(remaining_features) > 2:
         # Only analyze top 20 features for efficiency
         vif_features = remaining_features[:20]
@@ -460,14 +460,14 @@ def remove_redundancy(df, correlation_threshold=0.95, vif_threshold=10.0, verbos
                 high_vif = vif_data[vif_data["VIF"] > vif_threshold]["feature"].tolist()
 
                 if high_vif and verbose:
-                    print(f"  ℹ️ Features with VIF > {vif_threshold}: {high_vif[:5]}...")
+                    print(f"   Features with VIF > {vif_threshold}: {high_vif[:5]}...")
                     print(
-                        f"  📝 Note: High VIF indicates multicollinearity (already addressed by correlation removal)"
+                        f"   Note: High VIF indicates multicollinearity (already addressed by correlation removal)"
                     )
 
             except Exception as e:
                 if verbose:
-                    print(f"  ⚠️ VIF calculation skipped: {str(e)[:50]}")
+                    print(f"   VIF calculation skipped: {str(e)[:50]}")
 
     # 3. NEAR-ZERO VARIANCE REMOVAL
     if verbose:
@@ -490,14 +490,14 @@ def remove_redundancy(df, correlation_threshold=0.95, vif_threshold=10.0, verbos
             removal_report["low_variance_removed"] = low_var_cols
             if verbose:
                 print(
-                    f"  ⚠️ Removed {len(low_var_cols)} low-variance features: {low_var_cols[:5]}"
+                    f"   Removed {len(low_var_cols)} low-variance features: {low_var_cols[:5]}"
                 )
         else:
             if verbose:
-                print(f"  ✓ No low-variance features found")
+                print(f"   No low-variance features found")
     except Exception as e:
         if verbose:
-            print(f"  ⚠️ Variance check skipped: {str(e)[:50]}")
+            print(f"   Variance check skipped: {str(e)[:50]}")
 
     removal_report["final_features"] = len(df_clean.columns)
 
@@ -507,7 +507,7 @@ def remove_redundancy(df, correlation_threshold=0.95, vif_threshold=10.0, verbos
             removal_report["low_variance_removed"]
         )
         print("\n" + "-" * 40)
-        print(f"📊 REDUNDANCY REMOVAL SUMMARY")
+        print(f" REDUNDANCY REMOVAL SUMMARY")
         print(f"  Original features: {removal_report['original_features']}")
         print(f"  Features removed: {total_removed}")
         print(f"  Final features: {removal_report['final_features']}")
@@ -520,7 +520,7 @@ def handle_outliers(df, method="hybrid", contamination=0.05, verbose=True):
     if verbose:
         print("\n" + "=" * 80)
         print(
-            "📊 DP5: OUTLIER DETECTION (FLAG ONLY - PRESERVING EXCEPTIONAL PERFORMERS)"
+            " DP5: OUTLIER DETECTION (FLAG ONLY - PRESERVING EXCEPTIONAL PERFORMERS)"
         )
         print("=" * 80)
 
@@ -589,7 +589,7 @@ def handle_outliers(df, method="hybrid", contamination=0.05, verbose=True):
 
     if verbose:
         print(
-            f"\n  ✓ Created outlier flags for {len(key_stats)} key statistics (values PRESERVED)"
+            f"\n   Created outlier flags for {len(key_stats)} key statistics (values PRESERVED)"
         )
 
     # 2. ISOLATION FOREST (Multivariate) - FLAG ONLY
@@ -619,14 +619,14 @@ def handle_outliers(df, method="hybrid", contamination=0.05, verbose=True):
 
             if verbose:
                 print(
-                    f"  ✓ Detected {n_anomalies} exceptional performers ({n_anomalies/len(df_handled)*100:.1f}%)"
+                    f"   Detected {n_anomalies} exceptional performers ({n_anomalies/len(df_handled)*100:.1f}%)"
                 )
 
                 # Analyze exceptional performers (these are likely award candidates!)
                 exceptional = df_handled[df_handled["is_exceptional_performer"] == 1]
                 if len(exceptional) > 0:
                     print(
-                        f"\n  📊 Exceptional Performer Profile (potential award winners):"
+                        f"\n   Exceptional Performer Profile (potential award winners):"
                     )
                     for col in key_stats[:5]:
                         if col in df_handled.columns:
@@ -653,12 +653,12 @@ def handle_outliers(df, method="hybrid", contamination=0.05, verbose=True):
                             if total_winners > 0:
                                 pct_winners_exceptional = overlap / total_winners * 100
                                 print(
-                                    f"\n    🏆 {award_col}: {pct_winners_exceptional:.1f}% of winners flagged as exceptional"
+                                    f"\n     {award_col}: {pct_winners_exceptional:.1f}% of winners flagged as exceptional"
                                 )
 
         except Exception as e:
             if verbose:
-                print(f"  ⚠️ Isolation Forest skipped: {str(e)[:50]}")
+                print(f"   Isolation Forest skipped: {str(e)[:50]}")
 
     # 3. DOMAIN-SPECIFIC CONSTRAINTS (actual data quality issues)
     if verbose:
@@ -683,16 +683,16 @@ def handle_outliers(df, method="hybrid", contamination=0.05, verbose=True):
                 outlier_report["domain_violations"][col] = violations
                 if verbose:
                     print(
-                        f"  ⚠️ {col} ({description}): {violations} violations (these are likely data errors)"
+                        f"   {col} ({description}): {violations} violations (these are likely data errors)"
                     )
             else:
                 if verbose:
-                    print(f"  ✓ {col} ({description}): All valid")
+                    print(f"   {col} ({description}): All valid")
 
     # Summary
     if verbose:
         print("\n" + "-" * 40)
-        print("📊 OUTLIER HANDLING SUMMARY")
+        print(" OUTLIER HANDLING SUMMARY")
         print(
             f"  Statistical outliers flagged in {len([k for k,v in outlier_report['iqr_outliers'].items() if v['count'] > 0])} columns"
         )
@@ -886,7 +886,7 @@ def aggregate_players_teams(players_teams_df):
                 f"{col}_per_game"
             ].fillna(0)
 
-    print(f"✅ Aggregation complete:")
+    print(f" Aggregation complete:")
     print(f"   Original records: {len(players_teams_df)}")
     print(f"   Aggregated records: {len(players_aggregated)}")
     print(f"   Multi-team players: {multi_team_count}")
@@ -967,7 +967,7 @@ def merge_awards_with_coaches(coaches_df, coach_awards_df):
 def verify_data_quality(datasets):
     """Verify data completeness and quality"""
 
-    print("## 1. Completeness Verification 📊")
+    print("## 1. Completeness Verification ")
     print("---")
 
     player_bio_cols = ["pos", "height", "weight"]
@@ -1094,10 +1094,10 @@ def apply_enhanced_features(award_datasets):
         # Only add the core impact_score feature
         df = create_impact_score(df)
         award_datasets[dataset_name] = df
-        print(f"   ✅ Added impact_score")
+        print(f"    Added impact_score")
 
     print("\n" + "=" * 80)
-    print("✅ MINIMAL FEATURE ENGINEERING COMPLETE")
+    print(" MINIMAL FEATURE ENGINEERING COMPLETE")
     print("=" * 80)
 
     return award_datasets
@@ -1252,7 +1252,7 @@ def engineer_award_features(award_datasets):
         df.replace([np.inf, -np.inf], 0, inplace=True)
         award_datasets["coach_of_the_year"] = df.copy()
 
-    print("\n✅ Datasets with new features created:")
+    print("\n Datasets with new features created:")
     print(list(award_datasets.keys()))
 
     return award_datasets
@@ -1268,13 +1268,13 @@ def apply_smote_resampling(
 ):
     if verbose:
         print("\n" + "=" * 80)
-        print("📊 DP10: IMBALANCED DATA HANDLING (SMOTE)")
+        print(" DP10: IMBALANCED DATA HANDLING (SMOTE)")
         print("=" * 80)
 
     # Check if imblearn is available
     if not IMBLEARN_AVAILABLE:
         if verbose:
-            print("  ⚠️ imblearn not installed. Returning original data.")
+            print("   imblearn not installed. Returning original data.")
         return X_train, y_train, {"method": "none", "reason": "imblearn not available"}
 
     # Report original distribution
@@ -1292,7 +1292,7 @@ def apply_smote_resampling(
     if imbalance_ratio > 0.3:
         if verbose:
             print(
-                "\n  ℹ️ Data is not severely imbalanced (ratio > 0.3). Skipping SMOTE."
+                "\n   Data is not severely imbalanced (ratio > 0.3). Skipping SMOTE."
             )
         return X_train, y_train, {"method": "skipped", "reason": "ratio > 0.3"}
 
@@ -1341,7 +1341,7 @@ def apply_smote_resampling(
 
         if verbose:
             print("\n" + "-" * 40)
-            print("✅ SMOTE RESAMPLING COMPLETE")
+            print(" SMOTE RESAMPLING COMPLETE")
             print(f"  Original samples: {report['original_size']}")
             print(f"  Resampled samples: {report['resampled_size']}")
             print(f"  Synthetic samples added: {report['synthetic_samples']}")
@@ -1363,7 +1363,7 @@ def apply_smote_resampling(
 
     except Exception as e:
         if verbose:
-            print(f"  ⚠️ SMOTE failed: {str(e)[:50]}")
+            print(f"   SMOTE failed: {str(e)[:50]}")
         return X_train, y_train, {"method": "failed", "error": str(e)}
 
 
@@ -1479,7 +1479,7 @@ def sliding_window_samples(df, window_size=4, min_years=5):
     years = sorted(df["year"].unique())
 
     if len(years) < min_years:
-        print("⚠️ Not enough years for windowing")
+        print(" Not enough years for windowing")
         return samples
 
     for i in range(window_size, len(years)):
@@ -1544,7 +1544,7 @@ def create_award_datasets(players_with_awards, coaches_with_awards, output_dir):
             output_path = os.path.join(output_dir, f"{award_name}_dataset.csv")
             award_df.to_csv(output_path, index=False)
 
-            print(f"✅ Created dataset for: {award_name} | {award_df.shape}")
+            print(f" Created dataset for: {award_name} | {award_df.shape}")
 
     # Coaches
     if "won_coach_of_the_year" in coaches_with_awards.columns:
@@ -1556,7 +1556,7 @@ def create_award_datasets(players_with_awards, coaches_with_awards, output_dir):
         output_path = os.path.join(output_dir, f"{award_name}_dataset.csv")
         award_df.to_csv(output_path, index=False)
 
-        print(f"✅ Created dataset for: {award_name} | {award_df.shape}")
+        print(f" Created dataset for: {award_name} | {award_df.shape}")
 
     return award_datasets
 
@@ -1641,7 +1641,7 @@ def prepare_all_data():
     # Note: Outliers represent exceptional players who are likely award winners
     # We preserve them by not running outlier handling
     print(
-        "\n⚡ Skipping outlier handling (outliers = exceptional performers = award winners)"
+        "\n Skipping outlier handling (outliers = exceptional performers = award winners)"
     )
     outlier_reports = {}
 
@@ -1666,7 +1666,7 @@ def prepare_all_data():
         award_datasets[dataset_name] = df_clean
         redundancy_reports[dataset_name] = report
 
-    print(f"✅ Redundancy removal applied to {len(award_datasets)} datasets")
+    print(f" Redundancy removal applied to {len(award_datasets)} datasets")
 
     # =========================================================================
     # DP8: DOMAIN SAMPLING (Award-specific filtering)
@@ -1681,7 +1681,7 @@ def prepare_all_data():
     # DP9: PROGRESSIVE SAMPLING DEMONSTRATION
     # =========================================================================
     print("\n" + "=" * 80)
-    print("📊 DP9: PROGRESSIVE SAMPLING DEMONSTRATION")
+    print(" DP9: PROGRESSIVE SAMPLING DEMONSTRATION")
     print("=" * 80)
 
     # Demonstrate progressive sampling on first available dataset
@@ -1690,7 +1690,7 @@ def prepare_all_data():
     target_col = [c for c in first_df.columns if c.startswith("won_")][0]
 
     print("\n" + "=" * 80)
-    print("✅ DATA PREPARATION COMPLETE")
+    print(" DATA PREPARATION COMPLETE")
     print("=" * 80)
 
     return {

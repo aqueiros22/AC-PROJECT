@@ -91,7 +91,7 @@ def feature_selection_pipeline(X, Y, n_top_features=40, n_features_to_select=25)
         all_ranked_features.extend(selected)
 
     if not all_ranked_features:
-        print("⚠️ No features selected by ANOVA")
+        print(" No features selected by ANOVA")
         return {"final_features": []}
 
     anova_features = list(dict.fromkeys(all_ranked_features))[:n_top_features]
@@ -100,7 +100,7 @@ def feature_selection_pipeline(X, Y, n_top_features=40, n_features_to_select=25)
     X_wrapper = X_imputed[anova_features]
 
     if X_wrapper.shape[1] == 0:
-        print("⚠️ No features passed into RFE")
+        print(" No features passed into RFE")
         return {"final_features": []}
 
     scaler = StandardScaler()
@@ -123,7 +123,7 @@ def feature_selection_pipeline(X, Y, n_top_features=40, n_features_to_select=25)
         rfe_selected.extend(selected)
 
     if not rfe_selected:
-        print("⚠️ No features selected via RFE")
+        print(" No features selected via RFE")
         return {"final_features": []}
 
     final_features = list(dict.fromkeys(rfe_selected))
@@ -179,7 +179,7 @@ def run_windowed_feature_selection(award_samples):
             print(f"Numeric features available: {X_train.shape[1]}")
 
             if X_train.shape[1] == 0:
-                print("⚠️ Skipping window — No numeric features available")
+                print(" Skipping window — No numeric features available")
                 continue
 
             # OPTIMIZATION: Run feature selection only on FIRST window, reuse for rest
@@ -190,12 +190,12 @@ def run_windowed_feature_selection(award_samples):
                 final_features = results["final_features"]
                 cached_features = final_features
                 print(
-                    f"\n✅ Selected {len(final_features)} features (will reuse for other windows)"
+                    f"\n Selected {len(final_features)} features (will reuse for other windows)"
                 )
             else:
                 # Reuse cached features, but filter to those available in this window
                 final_features = [f for f in cached_features if f in X_train.columns]
-                print(f"\n⚡ Reusing {len(final_features)} cached features")
+                print(f"\n Reusing {len(final_features)} cached features")
 
             windowed_feature_sets[dataset_name].append(
                 {
@@ -217,7 +217,7 @@ def run_windowed_feature_selection(award_samples):
             )
 
     print("\n" + "=" * 100)
-    print("✅ WINDOWED FEATURE SELECTION COMPLETED FOR ALL AWARDS")
+    print(" WINDOWED FEATURE SELECTION COMPLETED FOR ALL AWARDS")
     print("=" * 100)
 
     return windowed_feature_sets, windowed_rankings
@@ -238,7 +238,7 @@ def get_stable_features(windowed_feature_sets, top_n=30):
 
     stable_features = [f for f, c in global_counter.most_common(top_n)]
 
-    print("\n🏆 GLOBAL MOST STABLE FEATURES ACROSS ALL WINDOWS")
+    print("\n GLOBAL MOST STABLE FEATURES ACROSS ALL WINDOWS")
     for i, f in enumerate(stable_features, 1):
         print(f"{i:02d}. {f}")
 
@@ -324,7 +324,7 @@ def tune_hyperparameters(X_train, y_train, n_iter=8, cv=2, verbose=1):
     Returns dict with best estimator and params for each model
     """
     print("\n" + "=" * 100)
-    print("🔧 HYPERPARAMETER TUNING")
+    print(" HYPERPARAMETER TUNING")
     print("=" * 100)
 
     tuned_models = {}
@@ -337,13 +337,13 @@ def tune_hyperparameters(X_train, y_train, n_iter=8, cv=2, verbose=1):
     min_class_count = class_counts.min() if len(class_counts) > 0 else 0
 
     if n_classes < 2:
-        print(f"  ⚠️ Skipping tuning - only {n_classes} class found in training data")
+        print(f"   Skipping tuning - only {n_classes} class found in training data")
         print("     (No award winners in this dataset's training window)")
         return tuned_models, tuning_results
 
     if min_class_count < cv:
         print(
-            f"  ⚠️ Skipping tuning - minority class has only {min_class_count} samples (need at least {cv} for CV)"
+            f"   Skipping tuning - minority class has only {min_class_count} samples (need at least {cv} for CV)"
         )
         return tuned_models, tuning_results
 
@@ -359,7 +359,7 @@ def tune_hyperparameters(X_train, y_train, n_iter=8, cv=2, verbose=1):
 
         param_grid = PARAM_GRIDS.get(model_name, {})
         if not param_grid:
-            print(f"    ⚠️ No param grid defined for {model_name}, using defaults")
+            print(f"     No param grid defined for {model_name}, using defaults")
             tuned_models[model_name] = base_model.fit(X_train, y_train)
             continue
 
@@ -386,17 +386,17 @@ def tune_hyperparameters(X_train, y_train, n_iter=8, cv=2, verbose=1):
                 }
             )
 
-            print(f"    ✅ Best CV F1 Score: {search.best_score_:.4f}")
+            print(f"     Best CV F1 Score: {search.best_score_:.4f}")
             print(f"    Best params: {search.best_params_}")
 
         except Exception as e:
-            print(f"    ⚠️ Tuning failed: {str(e)[:80]}")
+            print(f"     Tuning failed: {str(e)[:80]}")
             # Don't try to fit if we only have one class (would fail again)
             if "one class" not in str(e).lower():
                 try:
                     tuned_models[model_name] = base_model.fit(X_train, y_train)
                 except Exception:
-                    print(f"    ⚠️ Fallback fit also failed, skipping {model_name}")
+                    print(f"     Fallback fit also failed, skipping {model_name}")
 
     return tuned_models, tuning_results
 
@@ -409,7 +409,7 @@ def tune_hyperparameters(X_train, y_train, n_iter=8, cv=2, verbose=1):
 def evaluate_baselines(X_train, y_train, X_test, y_test, verbose=True):
     if verbose:
         print("\n" + "=" * 80)
-        print("📊 BASELINE COMPARISON")
+        print(" BASELINE COMPARISON")
         print("=" * 80)
 
     results = []
@@ -479,7 +479,7 @@ def statistical_significance_tests(
 ):
     if verbose:
         print("\n" + "=" * 80)
-        print("📊 STATISTICAL SIGNIFICANCE TESTS")
+        print(" STATISTICAL SIGNIFICANCE TESTS")
         print("=" * 80)
 
     results = []
@@ -552,7 +552,7 @@ def statistical_significance_tests(
             )
 
             if verbose:
-                sig_marker = "✓" if significant else ""
+                sig_marker = "" if significant else ""
                 print(f"  {name1} vs {name2}: p={p_t:.4f} {sig_marker}")
 
     return pd.DataFrame(results), pd.DataFrame(pairwise_results)
@@ -589,7 +589,7 @@ def analyze_feature_importance(
 ):
     if verbose:
         print("\n" + "=" * 80)
-        print(f"📊 FEATURE IMPORTANCE ANALYSIS: {model_name}")
+        print(f" FEATURE IMPORTANCE ANALYSIS: {model_name}")
         print("=" * 80)
 
     importance_df = None
@@ -658,7 +658,7 @@ def analyze_feature_importance(
                 print(f"  {row['Feature']}: {row['Importance']:.4f}")
     except Exception as e:
         if verbose:
-            print(f"\n  ⚠️ Permutation importance failed: {str(e)[:40]}")
+            print(f"\n   Permutation importance failed: {str(e)[:40]}")
 
     # Domain insights
     if importance_df is not None and verbose:
@@ -668,7 +668,7 @@ def analyze_feature_importance(
         for feat in top_features:
             for key, desc in domain_interpretation.items():
                 if key.lower() in feat.lower():
-                    print(f"  🏀 {feat}: {desc}")
+                    print(f"   {feat}: {desc}")
                     break
 
     return importance_df
@@ -684,12 +684,12 @@ def analyze_white_box_model(
 ):
     if verbose:
         print("\n" + "=" * 80)
-        print(f"📊 WHITE-BOX MODEL ANALYSIS: Decision Tree for {award_name}")
+        print(f" WHITE-BOX MODEL ANALYSIS: Decision Tree for {award_name}")
         print("=" * 80)
 
     if not isinstance(model, (DecisionTreeClassifier, DecisionTreeRegressor)):
         if verbose:
-            print("  ⚠️ Model is not a Decision Tree. Skipping white-box analysis.")
+            print("   Model is not a Decision Tree. Skipping white-box analysis.")
         return None
 
     # Extract rules as text
@@ -721,15 +721,15 @@ def analyze_white_box_model(
 
         # Parse rules for insights
         if "points" in rules_text.lower():
-            print("  🏀 Scoring (points) is a primary decision factor")
+            print("   Scoring (points) is a primary decision factor")
         if "rebound" in rules_text.lower():
-            print("  🏀 Rebounding contributes to award decisions")
+            print("   Rebounding contributes to award decisions")
         if "assist" in rules_text.lower():
-            print("  🏀 Playmaking ability is considered")
+            print("   Playmaking ability is considered")
         if "defense" in rules_text.lower():
-            print("  🏀 Defensive stats influence outcome")
+            print("   Defensive stats influence outcome")
         if "impact" in rules_text.lower():
-            print("  🏀 Overall impact score is key predictor")
+            print("   Overall impact score is key predictor")
 
     return rules_text
 
@@ -746,7 +746,7 @@ def analyze_overfitting(models, X_train, y_train, X_test, y_test):
     Returns DataFrame with overfitting metrics
     """
     print("\n" + "=" * 100)
-    print("📊 OVERFITTING ANALYSIS")
+    print(" OVERFITTING ANALYSIS")
     print("=" * 100)
 
     results = []
@@ -780,11 +780,11 @@ def analyze_overfitting(models, X_train, y_train, X_test, y_test):
                 "Train F1": train_f1,
                 "Test F1": test_f1,
                 "F1 Gap": f1_gap,
-                "Overfitting": "⚠️ YES" if is_overfitting else "✅ NO",
+                "Overfitting": " YES" if is_overfitting else " NO",
             }
         )
 
-        status = "⚠️" if is_overfitting else "✅"
+        status = "" if is_overfitting else ""
         print(f"\n  {status} {model_name}")
         print(
             f"      Train Acc: {train_acc:.4f} | Test Acc: {test_acc:.4f} | Gap: {acc_gap:+.4f}"
@@ -821,7 +821,7 @@ def run_tuned_model_testing(
             train_years = sample["train_years"]
             test_year = sample["test_year"]
 
-            print(f"\n📊 Window {i+1}: Train {train_years} → Test {test_year}")
+            print(f"\n Window {i+1}: Train {train_years} → Test {test_year}")
             print("-" * 90)
 
             selected_features = windowed_feature_sets[dataset_name][i][
@@ -829,7 +829,7 @@ def run_tuned_model_testing(
             ]
 
             if len(selected_features) == 0:
-                print("⚠️ No features selected - skipping window")
+                print(" No features selected - skipping window")
                 continue
 
             train_df = sample["train_df"].copy()
@@ -870,7 +870,7 @@ def run_tuned_model_testing(
                         X_train_scaled, y_train
                     )
                 except Exception as e:
-                    print(f"  ⚠️ {name} failed: {str(e)[:30]}")
+                    print(f"   {name} failed: {str(e)[:30]}")
 
             # STEP 2: Overfitting analysis
             if check_overfitting:
@@ -938,7 +938,7 @@ def run_tuned_model_testing(
         combined_overfitting = pd.DataFrame()
 
     print("\n" + "=" * 100)
-    print("✅ TUNED MODEL TESTING COMPLETED")
+    print(" TUNED MODEL TESTING COMPLETED")
     print("=" * 100)
 
     return windowed_results, model_predictions, combined_overfitting, all_tuning_results
@@ -965,7 +965,7 @@ def run_model_testing(award_samples, windowed_feature_sets):
             train_years = sample["train_years"]
             test_year = sample["test_year"]
 
-            print(f"\n📊 Window {i+1}: Train {train_years} → Test {test_year}")
+            print(f"\n Window {i+1}: Train {train_years} → Test {test_year}")
             print("-" * 90)
 
             selected_features = windowed_feature_sets[dataset_name][i][
@@ -973,7 +973,7 @@ def run_model_testing(award_samples, windowed_feature_sets):
             ]
 
             if len(selected_features) == 0:
-                print("⚠️ No features selected - skipping window")
+                print(" No features selected - skipping window")
                 continue
 
             train_df = sample["train_df"].copy()
@@ -1059,7 +1059,7 @@ def run_model_testing(award_samples, windowed_feature_sets):
                 )
 
     print("\n" + "=" * 100)
-    print("✅ MODEL TESTING COMPLETED")
+    print(" MODEL TESTING COMPLETED")
     print("=" * 100)
 
     return windowed_results, model_predictions
@@ -1116,7 +1116,7 @@ def run_ranking_prediction(award_samples, windowed_feature_sets):
             train_years = sample["train_years"]
             test_year = sample["test_year"]
 
-            print(f"\n📊 Window {i+1}: Train {train_years} → Test {test_year}")
+            print(f"\n Window {i+1}: Train {train_years} → Test {test_year}")
             print("-" * 90)
 
             selected_features = windowed_feature_sets[dataset_name][i][
@@ -1124,7 +1124,7 @@ def run_ranking_prediction(award_samples, windowed_feature_sets):
             ]
 
             if len(selected_features) == 0:
-                print("⚠️ No features - skipping")
+                print(" No features - skipping")
                 continue
 
             train_df = sample["train_df"].copy()
@@ -1153,7 +1153,7 @@ def run_ranking_prediction(award_samples, windowed_feature_sets):
 
             n_winners = y_test.sum()
             if n_winners == 0:
-                print("⚠️ No winner in test set - skipping")
+                print(" No winner in test set - skipping")
                 continue
 
             print(f"Test set: {len(y_test)} players, {n_winners} winner(s)")
@@ -1212,17 +1212,17 @@ def run_ranking_prediction(award_samples, windowed_feature_sets):
                     elif winner_rank <= 3:
                         rank_emoji = "🥈" if winner_rank == 2 else "🥉"
                     elif winner_rank <= 5:
-                        rank_emoji = "✅"
+                        rank_emoji = ""
                     elif winner_rank <= 10:
-                        rank_emoji = "⚠️"
+                        rank_emoji = ""
                     else:
-                        rank_emoji = "❌"
+                        rank_emoji = ""
 
                     print(
                         f"    {rank_emoji} Predicted Rank: #{winner_rank:2d} | Distance from winner: {rank_distance:+d}"
                     )
                     print(
-                        f"    Top-1: {'✅' if metrics['top_1_accuracy'] == 1.0 else '❌'} | Top-3: {'✅' if metrics['top_3_accuracy'] == 1.0 else '❌'} | Top-5: {'✅' if metrics['top_5_accuracy'] == 1.0 else '❌'}"
+                        f"    Top-1: {'' if metrics['top_1_accuracy'] == 1.0 else ''} | Top-3: {'' if metrics['top_3_accuracy'] == 1.0 else ''} | Top-5: {'' if metrics['top_5_accuracy'] == 1.0 else ''}"
                     )
                     print(f"    MRR: {metrics['mrr']:.3f}")
 
@@ -1239,11 +1239,11 @@ def run_ranking_prediction(award_samples, windowed_feature_sets):
                     )
 
                 except Exception as e:
-                    print(f"  ⚠️ {model_name} failed: {e}")
+                    print(f"   {model_name} failed: {e}")
                     continue
 
     print("\n" + "=" * 100)
-    print("✅ RANKING PREDICTION COMPLETED")
+    print(" RANKING PREDICTION COMPLETED")
     print("=" * 100)
 
     return ranking_results, ranking_predictions
@@ -1259,7 +1259,7 @@ def print_summary_statistics(windowed_results, ranking_results):
 
     # Classification summary
     print("\n" + "=" * 100)
-    print("📈 SUMMARY: AVERAGE PERFORMANCE ACROSS ALL WINDOWS")
+    print(" SUMMARY: AVERAGE PERFORMANCE ACROSS ALL WINDOWS")
     print("=" * 100)
 
     for dataset_name in windowed_results.keys():
@@ -1291,7 +1291,7 @@ def print_summary_statistics(windowed_results, ranking_results):
 
     # Ranking summary
     print("\n" + "=" * 100)
-    print("📈 RANKING PERFORMANCE SUMMARY")
+    print(" RANKING PERFORMANCE SUMMARY")
     print("=" * 100)
 
     summary_stats = []
@@ -1368,7 +1368,7 @@ def plot_topk_accuracy(ranking_results):
     df = pd.DataFrame(plot_data)
 
     if len(df) == 0:
-        print("⚠️ No data to plot")
+        print(" No data to plot")
         return
 
     k_values = ["Top-1", "Top-3", "Top-5", "Top-10"]
@@ -1566,23 +1566,23 @@ def generate_all_plots(ranking_results):
     """Generate all visualization plots"""
 
     print("\n" + "=" * 100)
-    print("📊 GENERATING VISUALIZATIONS...")
+    print(" GENERATING VISUALIZATIONS...")
     print("=" * 100)
 
     plot_topk_accuracy(ranking_results)
-    print("✅ Plot 1: Top-K Accuracy Comparison")
+    print(" Plot 1: Top-K Accuracy Comparison")
 
     plot_winner_rank_heatmap(ranking_results)
-    print("✅ Plot 2: Winner Rank Heatmap")
+    print(" Plot 2: Winner Rank Heatmap")
 
     plot_mrr_comparison(ranking_results)
-    print("✅ Plot 3: MRR Comparison")
+    print(" Plot 3: MRR Comparison")
 
     plot_rank_distribution(ranking_results)
-    print("✅ Plot 4: Winner Rank Distribution")
+    print(" Plot 4: Winner Rank Distribution")
 
     print("\n" + "=" * 100)
-    print("✅ ALL VISUALIZATIONS COMPLETE")
+    print(" ALL VISUALIZATIONS COMPLETE")
     print("=" * 100)
 
 
@@ -1606,7 +1606,7 @@ def run_full_prediction_pipeline(
         # Limit to 5 windows per dataset
         award_samples = {k: v[:5] for k, v in award_samples.items()}
         print(
-            f"⚡ FAST MODE: Processing {len(award_samples)} key datasets with max 5 windows each"
+            f" FAST MODE: Processing {len(award_samples)} key datasets with max 5 windows each"
         )
 
     # Feature selection
@@ -1620,7 +1620,7 @@ def run_full_prediction_pipeline(
     # Model testing with tuning and overfitting analysis
     if tune_hyperparams or check_overfitting:
         print("\n" + "=" * 100)
-        print("🔧 RUNNING TUNED MODEL TESTING WITH OVERFITTING ANALYSIS")
+        print(" RUNNING TUNED MODEL TESTING WITH OVERFITTING ANALYSIS")
         print("=" * 100)
         windowed_results, model_predictions, overfitting_df, tuning_results = (
             run_tuned_model_testing(
@@ -1641,7 +1641,7 @@ def run_full_prediction_pipeline(
     # BASELINE COMPARISON (Rubric: Suitable baseline)
     # =========================================================================
     print("\n" + "=" * 100)
-    print("📊 BASELINE COMPARISON ANALYSIS")
+    print(" BASELINE COMPARISON ANALYSIS")
     print("=" * 100)
 
     baseline_results_list = []
@@ -1672,7 +1672,7 @@ def run_full_prediction_pipeline(
     # =========================================================================
     if check_overfitting and len(overfitting_df) > 0:
         print("\n" + "=" * 100)
-        print("📊 OVERFITTING SUMMARY")
+        print(" OVERFITTING SUMMARY")
         print("=" * 100)
         summary = (
             overfitting_df.groupby("Model")
@@ -1692,12 +1692,12 @@ def run_full_prediction_pipeline(
 
         # Count overfitting occurrences
         overfit_count = (
-            overfitting_df[overfitting_df["Overfitting"] == "⚠️ YES"]
+            overfitting_df[overfitting_df["Overfitting"] == " YES"]
             .groupby("Model")
             .size()
         )
         total_count = overfitting_df.groupby("Model").size()
-        print("\n📈 Overfitting Frequency by Model:")
+        print("\n Overfitting Frequency by Model:")
         for model in total_count.index:
             oc = overfit_count.get(model, 0)
             tc = total_count[model]
@@ -1707,7 +1707,7 @@ def run_full_prediction_pipeline(
     # STATISTICAL SIGNIFICANCE TESTS (Rubric: Tests for significance)
     # =========================================================================
     print("\n" + "=" * 100)
-    print("📊 STATISTICAL SIGNIFICANCE ANALYSIS")
+    print(" STATISTICAL SIGNIFICANCE ANALYSIS")
     print("=" * 100)
 
     # Collect F1 scores across windows for each model
@@ -1725,7 +1725,7 @@ def run_full_prediction_pipeline(
     # FEATURE IMPORTANCE ANALYSIS (Rubric: Domain-related interpretation)
     # =========================================================================
     print("\n" + "=" * 100)
-    print("📊 FEATURE IMPORTANCE WITH DOMAIN INTERPRETATION")
+    print(" FEATURE IMPORTANCE WITH DOMAIN INTERPRETATION")
     print("=" * 100)
 
     # Analyze feature importance for top models

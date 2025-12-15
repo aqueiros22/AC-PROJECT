@@ -247,24 +247,24 @@ def explore_players(datasets):
     if len(missing_df[missing_df["Missing"] > 0]) > 0:
         print(missing_df[missing_df["Missing"] > 0].to_string(index=False))
     else:
-        print("✅ No missing values found")
+        print("No missing values found")
 
     # Highly null columns
     highly_null = missing_df[missing_df["Percentage"] > 80]
     if len(highly_null) > 0:
-        print("\n⚠️  Columns with >80% missing values (potentially removable):")
+        print("\nColumns with >80% missing values (potentially removable):")
         print(highly_null.to_string(index=False))
     else:
-        print("\n✅ No columns with excessive missing values")
+        print("\nNo columns with excessive missing values")
 
     # Duplicate Rows
     print("\n=== Duplicates ===")
     duplicates = players_df.duplicated().sum()
     if duplicates > 0:
-        print(f"⚠️  Found {duplicates} duplicate rows")
+        print(f"Found {duplicates} duplicate rows")
         print(players_df[players_df.duplicated()].head())
     else:
-        print("✅ No duplicates found")
+        print(" No duplicates found")
 
     # Cardinality Overview
     print("\n=== Column Uniqueness Overview ===")
@@ -293,9 +293,9 @@ def explore_players(datasets):
         col for col in players_df.columns if players_df[col].nunique() == 1
     ]
     if single_value_cols:
-        print(f"⚠️  Columns with only one unique value: {single_value_cols}")
+        print(f"Columns with only one unique value: {single_value_cols}")
     else:
-        print("✅ No columns with a single unique value")
+        print(" No columns with a single unique value")
 
     # Categorical Columns
     print("\n=== Categorical Columns Summary ===")
